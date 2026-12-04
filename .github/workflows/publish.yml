@@ -8,7 +8,25 @@ on:
       - "publish.py"
       - ".github/workflows/publish.yml"
   schedule:
-    - cron: '*/30 * * * *'
+    # GitHub was dropping the old */30 cron, so the 0.1° cycle sat for hours
+    # after ECMWF had already published it. These times are the measured
+    # arrival windows, in UTC:
+    #   GFS 0.25° is usually complete about 5 h after the cycle.
+    #   ECMWF 0.1° arrives as one batch, 2 h after the 0.25° feed:
+    #   00/12Z near +9 h 40 m, 06/18Z near +8 h 30 m. The second line is
+    #   the late-portal pass.
+    - cron: '15 5 * * *'   # 00Z GFS
+    - cron: '40 9 * * *'   # 00Z ECMWF 0.1°
+    - cron: '20 10 * * *'  # 00Z ECMWF backup
+    - cron: '15 11 * * *'  # 06Z GFS
+    - cron: '40 14 * * *'  # 06Z ECMWF 0.1°
+    - cron: '20 15 * * *'  # 06Z ECMWF backup
+    - cron: '15 17 * * *'  # 12Z GFS
+    - cron: '45 21 * * *'  # 12Z ECMWF 0.1°
+    - cron: '25 22 * * *'  # 12Z ECMWF backup
+    - cron: '15 23 * * *'  # 18Z GFS
+    - cron: '40 2 * * *'   # 18Z ECMWF 0.1°
+    - cron: '20 3 * * *'   # 18Z ECMWF backup
   workflow_dispatch:
 
 permissions:
