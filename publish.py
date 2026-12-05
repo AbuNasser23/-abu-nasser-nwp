@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish one complete ECMWF or GFS cycle as static float32 packs.
+"""Publish one complete ECMWF, GFS, or ICON cycle as static float32 packs.
 
 The observatory is not modified. This writer keeps two finished cycles and
 replaces current.json only after the new cycle has been checked on disk.
@@ -29,7 +29,23 @@ SOUTH, NORTH, WEST, EAST = -2.0, 32.0, 32.0, 75.0
 GRID_SPECS = {
     "ecmwf": {"spacing": 0.1, "nx": 431, "ny": 341},
     "gfs": {"spacing": 0.25, "nx": 173, "ny": 137},
+    "icon": {"spacing": 0.125, "nx": 345, "ny": 273},
 }
+ICON_BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
+ICON_SURFACE = {
+    "T_2M": "t2m",
+    "TD_2M": "td2m",
+    "RELHUM_2M": "rh2m",
+    "PMSL": "mslp",
+    "U_10M": "u10",
+    "V_10M": "v10",
+    "VMAX_10M": "gusts",
+    "TOT_PREC": "precip",
+    "CLCT": "clouds",
+    "CAPE_ML": "cape",
+}
+ICON_PL = {"T": "t", "RELHUM": "rh", "U": "u", "V": "v", "FI": "z"}
+ICON_LEVEL_PA = {850: 85000, 700: 70000, 500: 50000, 300: 30000}
 
 
 def grid_spec(model: str) -> dict:
@@ -82,6 +98,10 @@ def horizon_hours(model: str, run: datetime | None = None) -> int:
     """Return the provider-native horizon for this model cycle."""
     if model == "ecmwf" and run is not None and run.hour in (6, 18):
         return 144
+    if model == "icon" and run is not None and run.hour in (6, 18):
+        return 120
+    if model == "icon":
+        return 180
     if model in ("ecmwf", "gfs"):
         return HORIZON
     raise RuntimeError(f"unknown model {model}")
@@ -95,6 +115,8 @@ def hours(model: str, run: datetime | None = None) -> list[int]:
         return early + (list(range(150, horizon + 1, 6)) if horizon > 144 else [])
     if model == "gfs":
         return list(range(0, 121, 3)) + list(range(126, horizon + 1, 6))
+    if model == "icon":
+        return list(range(0, horizon + 1, 3))
     raise RuntimeError(f"unknown model {model}")
 
 
@@ -116,7 +138,7 @@ def parse_iso(text: str) -> datetime:
 
 
 def candidates(model: str, now: datetime, lookback: int = 8) -> list[datetime]:
-    if model not in ("ecmwf", "gfs"):
+    if model not in ("ecmwf", "gfs", "icon"):
         raise RuntimeError(f"unknown model {model}")
     step = 6
     hour = (now.hour // step) * step
@@ -221,6 +243,8 @@ def step_markers(model: str, run: datetime, hour: int) -> list[str]:
         return [ecmwf_index_url(run, hour, level_type) for level_type in ("sfc", "pl")]
     if model == "gfs":
         return [gfs_idx_url(run, hour)]
+    if model == "icon":
+        return [url for _param, url, _name in icon_requests(run, hour)]
     raise RuntimeError(f"unknown model {model}")
 
 
@@ -247,7 +271,7 @@ def discover(
 ) -> datetime:
     """Newest cycle whose full provider-native forecast horizon is available."""
     now = now or utcnow()
-    if model not in ("ecmwf", "gfs"):
+    if model not in ("ecmwf", "gfs", "icon"):
         raise RuntimeError(f"unknown model {model}")
     for run in candidates(model, now):
         horizon = horizon_hours(model, run)
@@ -695,31 +719,196 @@ def reduce_windows(steps: list[tuple[np.ndarray, int, int]], run: datetime) -> l
     return out
 
 
+def icon_step_name(hour: int) -> str:
+    return f"PT{hour:03d}H00M.grib2"
+
+
+def icon_url(param: str, run: datetime, hour: int, level_pa: int | None = None) -> str:
+    token = run.strftime("%Y-%m-%dT%H:%M")
+    step = icon_step_name(hour)
+    if level_pa is None:
+        return f"{ICON_BASE}/{param}/r/{token}/s/{step}"
+    return f"{ICON_BASE}/{param}/lvt1/100/lv1/{level_pa}/r/{token}/s/{step}"
+
+
+def icon_requests(run: datetime, hour: int) -> list[tuple[str, str, str]]:
+    """Return (parameter, url, pack name) for one ICON lead time."""
+    items = []
+    for param, name in ICON_SURFACE.items():
+        if param == "VMAX_10M" and hour == 0:
+            continue
+        items.append((param, icon_url(param, run, hour), name))
+    for level, pascals in ICON_LEVEL_PA.items():
+        for param, prefix in ICON_PL.items():
+            items.append((param, icon_url(param, run, hour, pascals), f"{prefix}{level}"))
+    return items
+
+
+def icon_axes() -> tuple[list[float], list[float]]:
+    spec = grid_spec("icon")
+    lats = [round(SOUTH + spec["spacing"] * j, 3) for j in range(spec["ny"])]
+    lons = [round(WEST + spec["spacing"] * i, 3) for i in range(spec["nx"])]
+    return lats, lons
+
+
+def icon_nearest_index(
+    cell_lat,
+    cell_lon,
+    lats: list[float] | None = None,
+    lons: list[float] | None = None,
+    min_cells: int = 1000,
+) -> np.ndarray:
+    """Map each regional 0.125° point to the nearest native ICON cell."""
+    if lats is None or lons is None:
+        lats, lons = icon_axes()
+    cell_lat = np.asarray(cell_lat, dtype=np.float64)
+    cell_lon = np.asarray(cell_lon, dtype=np.float64)
+    cell_lon = np.where(cell_lon > 180.0, cell_lon - 360.0, cell_lon)
+    pad = 0.5
+    mask = (
+        (cell_lat >= SOUTH - pad)
+        & (cell_lat <= NORTH + pad)
+        & (cell_lon >= WEST - pad)
+        & (cell_lon <= EAST + pad)
+    )
+    if int(mask.sum()) < min_cells:
+        raise RuntimeError(f"ICON grid box kept only {int(mask.sum())} cells")
+    sel = np.flatnonzero(mask)
+    slat = cell_lat[sel]
+    slon = cell_lon[sel]
+    bin_deg = 0.5
+    bi = np.floor((slat - (SOUTH - pad)) / bin_deg).astype(np.int32)
+    bj = np.floor((slon - (WEST - pad)) / bin_deg).astype(np.int32)
+    buckets: dict[tuple[int, int], list[int]] = {}
+    for n, key in enumerate(zip(bi.tolist(), bj.tolist())):
+        buckets.setdefault((int(key[0]), int(key[1])), []).append(n)
+    packed = {key: np.asarray(vals, dtype=np.int32) for key, vals in buckets.items()}
+    out = np.empty((len(lats), len(lons)), dtype=np.int64)
+    for j, la in enumerate(lats):
+        ii = int(np.floor((la - (SOUTH - pad)) / bin_deg))
+        row_cos = float(np.cos(np.deg2rad(la)))
+        for i, lo in enumerate(lons):
+            jj = int(np.floor((lo - (WEST - pad)) / bin_deg))
+            parts = []
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    hit = packed.get((ii + di, jj + dj))
+                    if hit is not None:
+                        parts.append(hit)
+            if not parts:
+                raise RuntimeError(f"no ICON cell near {la}, {lo}")
+            cand = parts[0] if len(parts) == 1 else np.concatenate(parts)
+            dlat = slat[cand] - la
+            dlon = (slon[cand] - lo) * row_cos
+            out[j, i] = sel[int(cand[int(np.argmin(dlat * dlat + dlon * dlon))])]
+    return out
+
+
+def grib_values(buf: bytes) -> np.ndarray | None:
+    if len(buf) >= 3 and buf[:3] == b"BZh":
+        import bz2
+        buf = bz2.decompress(buf)
+    if len(buf) < 16 or not buf.startswith(b"GRIB"):
+        return None
+    gid = codes_new_from_message(buf)
+    try:
+        values = np.asarray(codes_get_values(gid), dtype=np.float64)
+    finally:
+        codes_release(gid)
+    values[np.abs(values) > 1.0e10] = np.nan
+    return values
+
+
+def icon_gather(values: np.ndarray, index: np.ndarray) -> np.ndarray:
+    if values.shape[0] <= int(index.max()):
+        raise RuntimeError(f"ICON field length {values.shape[0]} does not cover the grid index")
+    return values[index].astype(np.float32, copy=False)
+
+
+def load_icon_index(run: datetime) -> np.ndarray:
+    lat = grib_values(fetch(icon_url("CLAT", run, 0)))
+    lon = grib_values(fetch(icon_url("CLON", run, 0)))
+    if lat is None or lon is None or lat.shape != lon.shape:
+        raise RuntimeError("ICON cell coordinates are unreadable")
+    return icon_nearest_index(lat, lon)
+
+
+def convert_icon(name: str, field: np.ndarray) -> np.ndarray:
+    if name.startswith("t") or name == "td2m":
+        return np.round((field - 273.15) * 10) / 10
+    if name.startswith("u") or name.startswith("v") or name == "gusts":
+        return np.round(field * 36) / 10
+    if name == "mslp":
+        return np.round(field / 10) / 10
+    if name == "clouds":
+        finite = field[np.isfinite(field)]
+        scale = 100.0 if finite.size and float(finite.max()) <= 1.5 else 1.0
+        return np.clip(np.rint(field * scale), 0, 100)
+    if name.startswith("rh"):
+        return np.clip(np.rint(field), 0, 100)
+    if name.startswith("z"):
+        return np.rint(field.astype(np.float32, copy=False) / 9.80665)
+    if name == "cape":
+        return np.rint(field.astype(np.float32, copy=True))
+    if name == "precip":
+        return field.astype(np.float32, copy=False)
+    return field
+
+
+def pull_icon_step(run: datetime, hour: int, index: np.ndarray | None = None) -> tuple[dict[str, np.ndarray], dict]:
+    grid_index = index if index is not None else load_icon_index(run)
+    shape = grid_index.shape
+    fields: dict[str, np.ndarray] = {}
+    for _param, url, name in icon_requests(run, hour):
+        raw = grib_values(fetch(url))
+        if raw is None:
+            if name == "precip" and hour == 0:
+                fields[name] = np.zeros(shape, dtype=np.float32)
+                continue
+            raise RuntimeError(f"ICON +{hour}h {name} is empty")
+        fields[name] = convert_icon(name, icon_gather(raw, grid_index))
+    if hour == 0 and "gusts" not in fields:
+        fields["gusts"] = np.full(shape, np.nan, dtype=np.float32)
+    lats, lons = icon_axes()
+    return fields, {"lats": lats, "lons": lons}
+
+
 def assemble(model: str, run: datetime) -> dict:
     frames = []
     lats = lons = None
     prev_tp = None
     windows = []
     notes = []
+    icon_index = load_icon_index(run) if model == "icon" else None
     for hour in hours(model, run):
-        fields, geo = pull_ecmwf_step(run, hour) if model == "ecmwf" else decode_gfs_step(pull_gfs_blob(run, hour))
+        if model == "ecmwf":
+            fields, geo = pull_ecmwf_step(run, hour)
+        elif model == "gfs":
+            fields, geo = decode_gfs_step(pull_gfs_blob(run, hour))
+        else:
+            fields, geo = pull_icon_step(run, hour, icon_index)
         if lats is None:
             lats, lons = geo["lats"], geo["lons"]
         elif geo["lats"] != lats or geo["lons"] != lons:
             raise RuntimeError("grid changed inside one cycle")
         if fill_missing_analysis_precip(model, hour, fields, geo):
             notes.append("gfs +0h APCP is absent at analysis; precip stored as zeros")
-        if model == "ecmwf":
-            if mark_missing_ecmwf_gusts(fields):
+        if model in ("ecmwf", "icon"):
+            if model == "ecmwf" and mark_missing_ecmwf_gusts(fields):
                 notes.append(f"ECMWF native 10fg unavailable at +{hour}h; gusts left NaN (no estimate)")
-            missing_display = mark_missing_ecmwf_display(fields)
-            if missing_display:
-                notes.append(
-                    f"ECMWF optional surface unavailable at +{hour}h ({', '.join(missing_display)}); left NaN, not copied from another hour"
-                )
+            if model == "ecmwf":
+                missing_display = mark_missing_ecmwf_display(fields)
+                if missing_display:
+                    notes.append(
+                        f"ECMWF optional surface unavailable at +{hour}h ({', '.join(missing_display)}); left NaN, not copied from another hour"
+                    )
             tp = fields.get("precip")
             if tp is not None:
-                step_mm = tp * 1000.0 if prev_tp is None else (tp - prev_tp) * 1000.0
+                if prev_tp is None:
+                    step_mm = tp * 1000.0 if model == "ecmwf" else tp
+                else:
+                    scale = 1000.0 if model == "ecmwf" else 1.0
+                    step_mm = (tp - prev_tp) * scale
                 fields["precip"] = np.round(np.clip(step_mm, 0, None) * 100) / 100
                 prev_tp = tp
         else:
@@ -828,8 +1017,16 @@ def meta_of(model: str, pack: dict, digests: dict) -> dict:
     run = pack["run"]
     times = expected_times(run, model)
     spec = grid_spec(model)
-    source = "ECMWF Open Data · IFS 0.1° مباشرة" if model == "ecmwf" else "NOAA GFS 0.25° مباشرة"
-    label = "ECMWF IFS 0.1°" if model == "ecmwf" else "GFS 0.25°"
+    source = {
+        "ecmwf": "ECMWF Open Data · IFS 0.1° مباشرة",
+        "gfs": "NOAA GFS 0.25° مباشرة",
+        "icon": "DWD ICON 0.125° مباشرة",
+    }[model]
+    label = {
+        "ecmwf": "ECMWF IFS 0.1°",
+        "gfs": "GFS 0.25°",
+        "icon": "ICON 0.125°",
+    }[model]
     return {
         "model": model,
         "nx": spec["nx"],
@@ -1087,7 +1284,11 @@ def publish_model(site: Path, model: str, *, keep: int = KEEP_DEFAULT, now: date
             if pack["run"] != run:
                 raise RuntimeError("assembled run does not match the discovered run")
             dest = write_cycle(site, model, pack)
-        source = "ECMWF Open Data IFS 0.1" if model == "ecmwf" else "NOAA GFS 0.25 AWS"
+        source = {
+            "ecmwf": "ECMWF Open Data IFS 0.1",
+            "gfs": "NOAA GFS 0.25 AWS",
+            "icon": "DWD ICON 0.125°",
+        }[model]
         flip_pointer(site, model, run, source)
         prune(site, model, keep)
         write_status(site, model, ok=True, run=iso_of(run), error=None, fail_count=0)
@@ -1108,7 +1309,7 @@ def publish_model(site: Path, model: str, *, keep: int = KEEP_DEFAULT, now: date
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", required=True, choices=("ecmwf", "gfs"))
+    parser.add_argument("--model", required=True, choices=("ecmwf", "gfs", "icon"))
     parser.add_argument("--site", required=True)
     parser.add_argument("--keep", type=int, default=KEEP_DEFAULT)
     parser.add_argument("--discover-only", action="store_true")

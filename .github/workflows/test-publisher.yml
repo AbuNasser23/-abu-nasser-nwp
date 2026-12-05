@@ -79,6 +79,19 @@ jobs:
           print(f"GFS live smoke PASS: {publish.iso_of(run)}; grid={len(geo['lons'])}x{len(geo['lats'])}; fields={len(fields)}")
           PY
 
+      - name: Smoke-test one live ICON 0.125 forecast step
+        run: |
+          python - <<'PY'
+          import publish
+          run = publish.discover("icon")
+          fields, geo = publish.pull_icon_step(run, 0)
+          spec = publish.grid_spec("icon")
+          assert len(geo["lons"]) == spec["nx"], (len(geo["lons"]), spec)
+          assert len(geo["lats"]) == spec["ny"], (len(geo["lats"]), spec)
+          assert "t2m" in fields and "z500" in fields and "gusts" in fields, sorted(fields)
+          print(f"ICON live smoke PASS: {publish.iso_of(run)}; grid={len(geo['lons'])}x{len(geo['lats'])}; fields={len(fields)}")
+          PY
+
       - name: Validate and package complete ECMWF 0.1 240-hour cycle without changing data pointers
         id: full_cycle
         timeout-minutes: 165

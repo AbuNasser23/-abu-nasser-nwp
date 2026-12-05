@@ -15,18 +15,24 @@ on:
     #   ECMWF 0.1° arrives as one batch, 2 h after the 0.25° feed:
     #   00/12Z near +9 h 40 m, 06/18Z near +8 h 30 m. The second line is
     #   the late-portal pass.
+    #   ICON global on the new DWD path is usually complete about 4 h
+    #   after 00/12Z (180 h) and about 4 h after 06/18Z (120 h).
     - cron: '15 5 * * *'   # 00Z GFS
     - cron: '40 9 * * *'   # 00Z ECMWF 0.1°
     - cron: '20 10 * * *'  # 00Z ECMWF backup
+    - cron: '10 4 * * *'   # 00Z ICON
     - cron: '15 11 * * *'  # 06Z GFS
     - cron: '40 14 * * *'  # 06Z ECMWF 0.1°
     - cron: '20 15 * * *'  # 06Z ECMWF backup
+    - cron: '10 10 * * *'  # 06Z ICON
     - cron: '15 17 * * *'  # 12Z GFS
     - cron: '45 21 * * *'  # 12Z ECMWF 0.1°
     - cron: '25 22 * * *'  # 12Z ECMWF backup
+    - cron: '40 16 * * *'  # 12Z ICON
     - cron: '15 23 * * *'  # 18Z GFS
     - cron: '40 2 * * *'   # 18Z ECMWF 0.1°
     - cron: '20 3 * * *'   # 18Z ECMWF backup
+    - cron: '40 22 * * *'  # 18Z ICON
   workflow_dispatch:
 
 permissions:
@@ -69,6 +75,12 @@ jobs:
         run: |
           python publish.py --model gfs --site .
 
+      - name: Publish ICON
+        id: icon
+        continue-on-error: true
+        run: |
+          python publish.py --model icon --site .
+
       - name: Save published data
         if: always()
         run: |
@@ -101,8 +113,8 @@ jobs:
       - name: Check publishing results
         if: always()
         run: |
-          if [ "${{ steps.ecmwf.outcome }}" != "success" ] || [ "${{ steps.gfs.outcome }}" != "success" ]; then
+          if [ "${{ steps.ecmwf.outcome }}" != "success" ] || [ "${{ steps.gfs.outcome }}" != "success" ] || [ "${{ steps.icon.outcome }}" != "success" ]; then
             echo "One or more models failed. Check the logs."
             exit 1
           fi
-          echo "ECMWF and GFS published successfully."
+          echo "ECMWF, GFS and ICON published successfully."

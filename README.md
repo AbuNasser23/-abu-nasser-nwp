@@ -2,7 +2,7 @@
 
 Public, zero-cost publisher for the observatory's 0.25° packs.
 
-- ECMWF Open Data and NOAA GFS on AWS. No API key.
+- ECMWF Open Data, NOAA GFS on AWS, and DWD ICON. No API key.
 - GitHub Actions `ubuntu-latest` and GitHub Pages only.
 - Each model is a separate job. One failure does not change the other pointer.
 - `current.json` is replaced only after the cycle directory re-reads as complete.

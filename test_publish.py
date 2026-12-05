@@ -266,6 +266,57 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(publish.published_names("gfs"), list(publish.CORE) + ["lit", "lifted"])
         self.assertEqual(publish.published_names("ecmwf")[-9:], list(publish.ECMWF_DISPLAY) + ["lit", "lifted"])
 
+    def test_icon_native_horizons_follow_the_german_cycles(self):
+        long_run = datetime(2026, 12, 5, 0, tzinfo=timezone.utc)
+        short_run = datetime(2026, 12, 5, 6, tzinfo=timezone.utc)
+        self.assertEqual(publish.grid_spec("icon"), {"spacing": 0.125, "nx": 345, "ny": 273})
+        self.assertEqual(publish.horizon_hours("icon", long_run), 180)
+        self.assertEqual(publish.hours("icon", long_run), list(range(0, 181, 3)))
+        self.assertEqual(len(publish.hours("icon", long_run)), 61)
+        self.assertEqual(publish.horizon_hours("icon", short_run), 120)
+        self.assertEqual(publish.hours("icon", short_run)[-1], 120)
+        self.assertEqual(len(publish.hours("icon", short_run)), 41)
+        self.assertEqual(publish.published_names("icon"), publish.published_names("gfs"))
+
+    def test_icon_urls_use_the_current_dwd_path_and_skip_analysis_gusts(self):
+        run = datetime(2026, 12, 5, 6, tzinfo=timezone.utc)
+        urls = publish.step_markers("icon", run, 0)
+        self.assertTrue(all("/weather/nwp/v1/m/icon/p/" in url for url in urls))
+        self.assertTrue(any("/T_2M/r/2026-12-05T06:00/s/PT000H00M.grib2" in url for url in urls))
+        self.assertTrue(any("/T/lvt1/100/lv1/85000/" in url for url in urls))
+        self.assertFalse(any("VMAX_10M" in url for url in urls))
+        later = publish.step_markers("icon", run, 3)
+        self.assertTrue(any("VMAX_10M" in url and "PT003H00M.grib2" in url for url in later))
+
+    def test_icon_nearest_cell_picks_the_closer_native_point(self):
+        index = publish.icon_nearest_index(
+            np.array([15.00, 15.20]),
+            np.array([44.00, 44.20]),
+            lats=[15.0, 15.2],
+            lons=[44.0, 44.2],
+            min_cells=1,
+        )
+        self.assertEqual(int(index[0, 0]), 0)
+        self.assertEqual(int(index[1, 1]), 1)
+
+    def test_icon_metadata_accepts_its_own_horizon(self):
+        run = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+        meta = {
+            "model": "icon",
+            "nx": 345,
+            "ny": 273,
+            "gridSpacing": 0.125,
+            "nT": 61,
+            "run": publish.iso_of(run),
+            "times": publish.expected_times(run, "icon"),
+            "horizonHours": 180,
+            "fields": list(publish.CORE),
+        }
+        publish.validate_meta(meta, "icon")
+        meta["horizonHours"] = 177
+        with self.assertRaises(RuntimeError):
+            publish.validate_meta(meta, "icon")
+
 
 if __name__ == "__main__":
     unittest.main()
