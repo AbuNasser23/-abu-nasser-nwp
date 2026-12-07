@@ -1,14 +1,14 @@
 {
   "model": "gfs",
-  "run": "2026-12-06T12:00:00Z",
-  "path": "gfs/cycles/20261206T12Z",
+  "run": "2026-12-06T18:00:00Z",
+  "path": "gfs/cycles/20261206T18Z",
   "complete": true,
   "nT": 61,
   "nx": 173,
   "ny": 137,
   "gridSpacing": 0.25,
   "horizonHours": 240,
-  "publishedAt": "2026-12-06T18:20:45Z",
+  "publishedAt": "2026-12-07T00:16:37Z",
   "source": "NOAA GFS 0.25 AWS",
-  "previous": "2026-12-06T06:00:00Z"
+  "previous": "2026-12-06T12:00:00Z"
 }
