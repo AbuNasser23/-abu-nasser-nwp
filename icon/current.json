@@ -1,14 +1,14 @@
 {
   "model": "icon",
-  "run": "2026-12-10T00:00:00Z",
-  "path": "icon/cycles/20261210T00Z",
+  "run": "2026-12-09T18:00:00Z",
+  "path": "icon/cycles/20261209T18Z",
   "complete": true,
-  "nT": 61,
+  "nT": 41,
   "nx": 345,
   "ny": 273,
   "gridSpacing": 0.125,
-  "horizonHours": 180,
-  "publishedAt": "2026-12-10T06:18:56Z",
+  "horizonHours": 120,
+  "publishedAt": "2026-12-10T10:20:39Z",
   "source": "DWD ICON 0.125\u00b0",
-  "previous": "2026-12-09T18:00:00Z"
+  "previous": "2026-12-10T00:00:00Z"
 }
