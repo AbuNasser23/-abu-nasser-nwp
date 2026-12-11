@@ -20,14 +20,22 @@ import time
 import urllib.error
 import urllib.request
 import zlib
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
 from eccodes import codes_get, codes_get_values, codes_new_from_message, codes_release
 
+try:
+    import requests
+    from requests.adapters import HTTPAdapter
+except ImportError:  # pragma: no cover - optional fallback for minimal test envs
+    requests = None
+    HTTPAdapter = None
+
 ECCODES_LOCK = threading.Lock()
+_SESSION_LOCAL = threading.local()
 
 SOUTH, NORTH, WEST, EAST = -2.0, 32.0, 32.0, 75.0
 GRID_SPECS = {
@@ -189,20 +197,56 @@ def head_ok(url: str, timeout: int = 8) -> bool:
     return False
 
 
+class _FatalHttpError(RuntimeError):
+    pass
+
+
+def _http_session():
+    if requests is None:
+        return None
+    pid = os.getpid()
+    sess = getattr(_SESSION_LOCAL, "session", None)
+    sess_pid = getattr(_SESSION_LOCAL, "pid", None)
+    if sess is None or sess_pid != pid:
+        sess = requests.Session()
+        adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
+        sess.mount("https://", adapter)
+        sess.mount("http://", adapter)
+        sess.headers.update({"User-Agent": UA})
+        _SESSION_LOCAL.session = sess
+        _SESSION_LOCAL.pid = pid
+    return sess
+
+
 def fetch(url: str, timeout: int = 20) -> bytes:
     delay = 1.0
     last = "fetch failed"
+    sess = _http_session()
     for _ in range(3):
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as res:
-                return res.read()
-        except urllib.error.HTTPError as exc:
-            last = f"{exc.code} {url}"
-            if exc.code not in (429, 500, 502, 503, 504):
-                raise RuntimeError(last) from exc
-        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
-            last = str(exc)
+        if sess is not None:
+            try:
+                res = sess.get(url, timeout=timeout)
+                if res.status_code in (429, 500, 502, 503, 504):
+                    last = f"{res.status_code} {url}"
+                elif not (200 <= res.status_code < 300):
+                    raise _FatalHttpError(f"{res.status_code} {url}")
+                else:
+                    return res.content
+            except _FatalHttpError as exc:
+                raise RuntimeError(str(exc)) from exc
+            except Exception as exc:
+                last = str(exc)
+        else:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as res:
+                    return res.read()
+            except urllib.error.HTTPError as exc:
+                last = f"{exc.code} {url}"
+                if exc.code not in (429, 500, 502, 503, 504):
+                    raise RuntimeError(last) from exc
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
+                last = str(exc)
         time.sleep(delay)
         delay = min(delay * 2, 5.0)
     raise RuntimeError(last)
@@ -212,28 +256,69 @@ def fetch_range(url: str, start: int, end: int, timeout: int = 20) -> bytes:
     delay = 1.0
     expected_len = end - start
     last = "range failed"
+    sess = _http_session()
     for _ in range(3):
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": UA, "Range": f"bytes={start}-{end - 1}"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as res:
-                if res.status not in (200, 206):
-                    raise RuntimeError(f"{res.status} {url}")
-                data = res.read()
-                if res.status == 206 and len(data) != expected_len:
-                    raise RuntimeError(f"incomplete range {len(data)}/{expected_len} {url}")
-                return data
-        except urllib.error.HTTPError as exc:
-            last = f"{exc.code} {url}"
-            if exc.code not in (429, 500, 502, 503, 504):
-                raise RuntimeError(last) from exc
-        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError, RuntimeError) as exc:
-            last = str(exc)
+        if sess is not None:
+            try:
+                res = sess.get(
+                    url,
+                    headers={"Range": f"bytes={start}-{end - 1}"},
+                    timeout=timeout,
+                )
+                if res.status_code in (429, 500, 502, 503, 504):
+                    last = f"{res.status_code} {url}"
+                elif res.status_code not in (200, 206):
+                    raise _FatalHttpError(f"{res.status_code} {url}")
+                else:
+                    data = res.content
+                    if res.status_code == 206 and len(data) != expected_len:
+                        raise RuntimeError(f"incomplete range {len(data)}/{expected_len} {url}")
+                    return data
+            except _FatalHttpError as exc:
+                raise RuntimeError(str(exc)) from exc
+            except Exception as exc:
+                last = str(exc)
+        else:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": UA, "Range": f"bytes={start}-{end - 1}"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as res:
+                    if res.status not in (200, 206):
+                        raise RuntimeError(f"{res.status} {url}")
+                    data = res.read()
+                    if res.status == 206 and len(data) != expected_len:
+                        raise RuntimeError(f"incomplete range {len(data)}/{expected_len} {url}")
+                    return data
+            except urllib.error.HTTPError as exc:
+                last = f"{exc.code} {url}"
+                if exc.code not in (429, 500, 502, 503, 504):
+                    raise RuntimeError(last) from exc
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError, RuntimeError) as exc:
+                last = str(exc)
         time.sleep(delay)
         delay = min(delay * 2, 5.0)
     raise RuntimeError(last)
+
+
+def _coalesce_ranges(
+    spans: list[tuple[int, int]],
+    *,
+    max_gap: int = 262_144,
+    max_span: int = 16 * 1024 * 1024,
+) -> list[tuple[int, int]]:
+    if not spans:
+        return []
+    ordered = sorted(spans)
+    merged: list[tuple[int, int]] = [ordered[0]]
+    for start, end in ordered[1:]:
+        cur_start, cur_end = merged[-1]
+        if start <= cur_end + max_gap and end - cur_start <= max_span:
+            merged[-1] = (cur_start, max(cur_end, end))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 def ecmwf_index_url(run: datetime, hour: int, level_type: str) -> str:
@@ -602,14 +687,18 @@ def pull_gfs_blob(run: datetime, hour: int) -> bytes:
     spans = gfs_index_spans(text)
     if not spans:
         raise RuntimeError(f"gfs index has no fields at +{hour}h")
-    parts = []
+    merged = _coalesce_ranges([(start, end) for _kind, start, end in spans])
+    chunks: dict[tuple[int, int], bytes] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        futs = {pool.submit(fetch_range, base, start, end): (kind, start) for kind, start, end in spans}
-        ordered = []
+        futs = {pool.submit(fetch_range, base, s, e): (s, e) for s, e in merged}
         for fut in as_completed(futs):
-            ordered.append((futs[fut][1], fut.result()))
-        ordered.sort()
-        parts = [buf for _, buf in ordered]
+            chunks[futs[fut]] = fut.result()
+    parts = []
+    for _kind, start, end in sorted(spans, key=lambda item: item[1]):
+        for ms, me in merged:
+            if ms <= start and end <= me:
+                parts.append(chunks[(ms, me)][start - ms : end - ms])
+                break
     return b"".join(parts)
 
 
@@ -690,14 +779,32 @@ def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], di
         raise RuntimeError(f"ecmwf 0.1 missing 2t surface field at +{hour}h")
     if not any(name == "t850" for name, _, _, _ in rows):
         raise RuntimeError(f"ecmwf 0.1 missing 850 hPa temperature at +{hour}h")
-    blobs: dict[str, bytes] = {}
+    by_base: dict[str, list[tuple[str, int, int]]] = {}
+    for name, base, off, ln in rows:
+        by_base.setdefault(base + ".grib2", []).append((name, off, off + ln))
+    fetch_jobs: list[tuple[str, int, int]] = []
+    merged_map: dict[str, list[tuple[int, int]]] = {}
+    for grib_url, items in by_base.items():
+        merged = _coalesce_ranges([(s, e) for _name, s, e in items])
+        merged_map[grib_url] = merged
+        for s, e in merged:
+            fetch_jobs.append((grib_url, s, e))
+    fetched: dict[tuple[str, int, int], bytes] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
         futs = {
-            pool.submit(fetch_range, base + ".grib2", off, off + ln): name
-            for name, base, off, ln in rows
+            pool.submit(fetch_range, grib_url, s, e): (grib_url, s, e)
+            for grib_url, s, e in fetch_jobs
         }
         for fut in as_completed(futs):
-            blobs[futs[fut]] = fut.result()
+            fetched[futs[fut]] = fut.result()
+    blobs: dict[str, bytes] = {}
+    for grib_url, items in by_base.items():
+        merged = merged_map[grib_url]
+        for name, s, e in items:
+            for ms, me in merged:
+                if ms <= s and e <= me:
+                    blobs[name] = fetched[(grib_url, ms, me)][s - ms : e - ms]
+                    break
     with ECCODES_LOCK:
         gid = codes_new_from_message(blobs["t2m"])
         try:
@@ -914,6 +1021,24 @@ def pull_icon_step(run: datetime, hour: int, index: np.ndarray | None = None, *,
     return fields, {"lats": lats, "lons": lons}
 
 
+def _ecmwf_step_worker(args: tuple[datetime, int]) -> tuple[int, dict[str, np.ndarray], dict]:
+    run, hour = args
+    fields, geo = pull_ecmwf_step(run, hour)
+    return hour, fields, geo
+
+
+def _gfs_step_worker(args: tuple[datetime, int]) -> tuple[int, dict[str, np.ndarray], dict]:
+    run, hour = args
+    fields, geo = decode_gfs_step(pull_gfs_blob(run, hour))
+    return hour, fields, geo
+
+
+def _icon_step_worker(args: tuple[datetime, int, np.ndarray]) -> tuple[int, dict[str, np.ndarray], dict]:
+    run, hour, icon_index = args
+    fields, geo = pull_icon_step(run, hour, icon_index, workers=8)
+    return hour, fields, geo
+
+
 def assemble(model: str, run: datetime) -> dict:
     frames = []
     lats = lons = None
@@ -924,20 +1049,24 @@ def assemble(model: str, run: datetime) -> dict:
     step_hours = hours(model, run)
     required = published_names(model)
 
-    def fetch_step(hour: int) -> tuple[dict[str, np.ndarray], dict]:
-        if model == "ecmwf":
-            return pull_ecmwf_step(run, hour)
-        if model == "gfs":
-            return decode_gfs_step(pull_gfs_blob(run, hour))
-        return pull_icon_step(run, hour, icon_index, workers=8)
-
-    step_workers = {"ecmwf": 6, "gfs": 8, "icon": 3}[model]
     step_results: list[tuple[dict[str, np.ndarray], dict] | None] = [None] * len(step_hours)
-    with ThreadPoolExecutor(max_workers=step_workers) as pool:
-        futs = {pool.submit(fetch_step, hour): (idx, hour) for idx, hour in enumerate(step_hours)}
+    hour_to_idx = {hour: idx for idx, hour in enumerate(step_hours)}
+    if model == "ecmwf":
+        worker = _ecmwf_step_worker
+        tasks = [(run, hour) for hour in step_hours]
+    elif model == "gfs":
+        worker = _gfs_step_worker
+        tasks = [(run, hour) for hour in step_hours]
+    else:
+        worker = _icon_step_worker
+        tasks = [(run, hour, icon_index) for hour in step_hours]
+
+    proc_workers = 2
+    with ProcessPoolExecutor(max_workers=proc_workers) as pool:
+        futs = {pool.submit(worker, task): task[1] for task in tasks}
         for fut in as_completed(futs):
-            idx, hour = futs[fut]
-            step_results[idx] = fut.result()
+            hour, fields, geo = fut.result()
+            step_results[hour_to_idx[hour]] = (fields, geo)
             print(f"{model} +{hour}h", file=sys.stderr, flush=True)
 
     for idx, hour in enumerate(step_hours):

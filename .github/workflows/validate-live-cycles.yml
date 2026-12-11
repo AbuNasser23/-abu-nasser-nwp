@@ -32,9 +32,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install numpy eccodes
+        run: python -m pip install -q numpy eccodes requests
 
       - name: Fetch and validate a complete ECMWF cycle (isolated workspace)
         run: python publish.py --model ecmwf --site "$RUNNER_TEMP/nwp-validation"

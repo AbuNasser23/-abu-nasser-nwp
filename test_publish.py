@@ -344,6 +344,11 @@ class PublishTests(unittest.TestCase):
             self.assertTrue(publish.head_ok(url))
         self.assertEqual(mocked.call_count, 2)
 
+    def test_coalesce_ranges_merges_nearby_spans_within_limit(self):
+        spans = [(0, 100), (150, 300), (500_000, 600_000), (610_000, 700_000)]
+        merged = publish._coalesce_ranges(spans, max_gap=20_000, max_span=500_000)
+        self.assertEqual(merged, [(0, 300), (500_000, 700_000)])
+
 
 if __name__ == "__main__":
     unittest.main()

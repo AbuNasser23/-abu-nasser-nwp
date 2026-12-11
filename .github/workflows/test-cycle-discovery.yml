@@ -37,9 +37,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install numpy eccodes
+        run: python -m pip install -q numpy eccodes requests
 
       - name: Run isolated publisher unit tests
         run: python -m unittest -v test_publish.py
