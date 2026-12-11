@@ -6,17 +6,10 @@ on:
       - main
     paths:
       - "publish.py"
+      - ".gitattributes"
       - ".github/workflows/publish.yml"
   schedule:
-    # GitHub was dropping the old */30 cron, so the 0.1° cycle sat for hours
-    # after ECMWF had already published it. These times are the measured
-    # arrival windows, in UTC:
-    #   GFS 0.25° is usually complete about 5 h after the cycle.
-    #   ECMWF 0.1° arrives as one batch, 2 h after the 0.25° feed:
-    #   00/12Z near +9 h 40 m, 06/18Z near +8 h 30 m. The second line is
-    #   the late-portal pass.
-    #   ICON global on the new DWD path is usually complete about 4 h
-    #   after 00/12Z (180 h) and about 4 h after 06/18Z (120 h).
+    # Measured arrival windows, in UTC:
     - cron: '15 5 * * *'   # 00Z GFS
     - cron: '40 9 * * *'   # 00Z ECMWF 0.1°
     - cron: '20 10 * * *'  # 00Z ECMWF backup
@@ -34,6 +27,17 @@ on:
     - cron: '20 3 * * *'   # 18Z ECMWF backup
     - cron: '40 22 * * *'  # 18Z ICON
   workflow_dispatch:
+    inputs:
+      model:
+        description: 'Model to publish (all, ecmwf, gfs, or icon)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - ecmwf
+          - gfs
+          - icon
 
 permissions:
   contents: write
@@ -45,13 +49,13 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 20
+          fetch-depth: 1
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -63,58 +67,112 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install numpy eccodes
 
-      - name: Publish ECMWF
-        id: ecmwf
-        continue-on-error: true
+      - name: Publish models in parallel
+        id: fetch
+        env:
+          TARGET_MODEL: ${{ inputs.model || 'all' }}
         run: |
-          python publish.py --model ecmwf --site .
+          set -u
+          if [ "$TARGET_MODEL" = "all" ]; then
+            MODELS="ecmwf gfs icon"
+          else
+            MODELS="$TARGET_MODEL"
+          fi
 
-      - name: Publish GFS
-        id: gfs
-        continue-on-error: true
-        run: |
-          python publish.py --model gfs --site .
+          mkdir -p "$RUNNER_TEMP/nwp-logs"
+          declare -A PIDS=()
+          for model in $MODELS; do
+            timeout 240 python publish.py --model "$model" --site . --keep 2 \
+              > "$RUNNER_TEMP/nwp-logs/${model}.out" \
+              2> "$RUNNER_TEMP/nwp-logs/${model}.err" &
+            PIDS[$model]=$!
+          done
 
-      - name: Publish ICON
-        id: icon
-        continue-on-error: true
-        run: |
-          python publish.py --model icon --site .
+          ecmwf_rc=0
+          gfs_rc=0
+          icon_rc=0
+          for model in $MODELS; do
+            rc=0
+            wait "${PIDS[$model]}" || rc=$?
+            echo "=== ${model} (exit ${rc}) ==="
+            cat "$RUNNER_TEMP/nwp-logs/${model}.out" || true
+            cat "$RUNNER_TEMP/nwp-logs/${model}.err" >&2 || true
+            eval "${model}_rc=${rc}"
+          done
+
+          {
+            echo "ecmwf_rc=${ecmwf_rc}"
+            echo "gfs_rc=${gfs_rc}"
+            echo "icon_rc=${icon_rc}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Save published data
         if: always()
+        env:
+          ECMWF_RC: ${{ steps.fetch.outputs.ecmwf_rc }}
+          GFS_RC: ${{ steps.fetch.outputs.gfs_rc }}
+          ICON_RC: ${{ steps.fetch.outputs.icon_rc }}
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "Update automatic weather data"
+          git config http.postBuffer 524288000
+          git config http.lowSpeedLimit 1000
+          git config http.lowSpeedTime 60
+          git config core.compression 0
+          git config pack.window 0
+          git config pack.depth 0
+
+          git add -A -- ecmwf gfs icon
+          if git diff --cached --quiet; then
+            echo "No NWP data changes to push."
+            exit 0
           fi
 
-          # Reconcile with any commit that reached main while this run was building.
-          for attempt in 1 2 3; do
-            git fetch --deepen=20 origin main
-            if ! git rebase FETCH_HEAD; then
-              git rebase --abort || true
-              echo "Rebase conflict: refusing to overwrite newer repository data."
-              exit 1
+          mkdir -p "$RUNNER_TEMP/nwp-backup"
+          for dir in ecmwf gfs icon; do
+            if [ -d "$dir" ]; then
+              cp -a "$dir" "$RUNNER_TEMP/nwp-backup/"
             fi
+          done
+
+          git commit -m "Update automatic weather data"
+
+          for attempt in 1 2 3; do
             if git push origin HEAD:main; then
               echo "Published data saved to main."
               exit 0
             fi
-            echo "Push race on attempt $attempt; fetching latest main and retrying."
+            echo "Push race on attempt $attempt; syncing shallow main and re-applying updates."
+            git fetch --depth=1 origin main
+            git reset --hard origin/main
+            for dir in ecmwf gfs icon; do
+              if [ -d "$RUNNER_TEMP/nwp-backup/$dir" ]; then
+                rm -rf "$dir"
+                cp -a "$RUNNER_TEMP/nwp-backup/$dir" "./$dir"
+              fi
+            done
+            git add -A -- ecmwf gfs icon
+            if git diff --cached --quiet; then
+              echo "No changes left after syncing with main."
+              exit 0
+            fi
+            git commit -m "Update automatic weather data"
           done
 
-          echo "Could not push after three safe synchronization attempts."
+          echo "Could not push after three synchronization attempts."
           exit 1
 
       - name: Check publishing results
         if: always()
+        env:
+          ECMWF_RC: ${{ steps.fetch.outputs.ecmwf_rc }}
+          GFS_RC: ${{ steps.fetch.outputs.gfs_rc }}
+          ICON_RC: ${{ steps.fetch.outputs.icon_rc }}
         run: |
-          if [ "${{ steps.ecmwf.outcome }}" != "success" ] || [ "${{ steps.gfs.outcome }}" != "success" ] || [ "${{ steps.icon.outcome }}" != "success" ]; then
+          echo "Results: ecmwf=${ECMWF_RC:-skip} gfs=${GFS_RC:-skip} icon=${ICON_RC:-skip}"
+          if [ "${ECMWF_RC:-0}" -ne 0 ] || [ "${GFS_RC:-0}" -ne 0 ] || [ "${ICON_RC:-0}" -ne 0 ]; then
             echo "One or more models failed. Check the logs."
             exit 1
           fi
-          echo "ECMWF, GFS and ICON published successfully."
+          echo "NWP publishing completed successfully."

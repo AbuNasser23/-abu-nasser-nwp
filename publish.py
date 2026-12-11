@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import http.client
 import hashlib
 import json
 import os
 import shutil
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 import zlib
@@ -24,6 +26,8 @@ from pathlib import Path
 
 import numpy as np
 from eccodes import codes_get, codes_get_values, codes_new_from_message, codes_release
+
+ECCODES_LOCK = threading.Lock()
 
 SOUTH, NORTH, WEST, EAST = -2.0, 32.0, 32.0, 75.0
 GRID_SPECS = {
@@ -41,7 +45,6 @@ ICON_SURFACE = {
     "V_10M": "v10",
     "VMAX_10M": "gusts",
     "TOT_PREC": "precip",
-    "CLCT": "clouds",
     "CAPE_ML": "cape",
 }
 ICON_PL = {"T": "t", "RELHUM": "rh", "U": "u", "V": "v", "FI": "z"}
@@ -55,9 +58,9 @@ def grid_spec(model: str) -> dict:
         raise RuntimeError(f"unknown model {model}") from exc
 UA = "abusnasir-obs/1.0"
 HORIZON = 240
-KEEP_DEFAULT = 4
+KEEP_DEFAULT = 2
 CORE = (
-    "t2m", "td2m", "rh2m", "mslp", "u10", "v10", "gusts", "precip", "clouds", "cape",
+    "t2m", "td2m", "rh2m", "mslp", "u10", "v10", "gusts", "precip", "cape",
     "t850", "rh850", "td850", "z850", "u850", "v850",
     "t700", "rh700", "td700", "z700", "u700", "v700",
     "t500", "rh500", "z500", "u500", "v500",
@@ -72,7 +75,6 @@ ECMWF_SURFACE = {
     "10v": "v10",
     "10fg": "gusts",
     "tp": "precip",
-    "tcc": "clouds",
     "mucape": "cape",
     "skt": "skt",
     "tcwv": "tcwv",
@@ -90,7 +92,6 @@ def published_names(model: str) -> list[str]:
     names = list(CORE)
     if model == "ecmwf":
         names.extend(ECMWF_DISPLAY)
-    names.extend(("lit", "lifted"))
     return names
 
 
@@ -150,37 +151,48 @@ def expected_times(run: datetime, model: str) -> list[str]:
     return [iso_of(run + timedelta(hours=hour)) for hour in hours(model, run)]
 
 
-def head_ok(url: str, timeout: int = 25) -> bool:
+def head_ok(url: str, timeout: int = 8) -> bool:
     """Probe an index URL; fall back to a one-byte GET if the host rejects HEAD."""
-    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
-            return 200 <= res.status < 300
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (403, 405, 501):
-            return exc.code in (200, 206)
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return False
+    for attempt in range(2):
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
+        fallback_get = False
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                return 200 <= res.status < 300
+        except urllib.error.HTTPError as exc:
+            if exc.code in (403, 405, 501):
+                fallback_get = True
+            elif exc.code not in (429, 500, 502, 503, 504):
+                return exc.code in (200, 206)
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
+            pass
 
-    # Some object/CDN endpoints reject HEAD while allowing ordinary GET requests.
-    probe = urllib.request.Request(
-        url,
-        headers={"User-Agent": UA, "Range": "bytes=0-0"},
-    )
-    try:
-        with urllib.request.urlopen(probe, timeout=timeout) as res:
-            if res.status not in (200, 206):
-                return False
-            res.read(1)
-            return True
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
-        return False
+        if fallback_get:
+            probe = urllib.request.Request(
+                url,
+                headers={"User-Agent": UA, "Range": "bytes=0-0"},
+            )
+            try:
+                with urllib.request.urlopen(probe, timeout=timeout) as res:
+                    if res.status not in (200, 206):
+                        return False
+                    res.read(1)
+                    return True
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (429, 500, 502, 503, 504):
+                    return False
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
+                pass
+
+        if attempt == 0:
+            time.sleep(0.4)
+    return False
 
 
-def fetch(url: str, timeout: int = 90) -> bytes:
-    delay = 2.0
+def fetch(url: str, timeout: int = 20) -> bytes:
+    delay = 1.0
     last = "fetch failed"
-    for _ in range(4):
+    for _ in range(3):
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as res:
@@ -189,36 +201,38 @@ def fetch(url: str, timeout: int = 90) -> bytes:
             last = f"{exc.code} {url}"
             if exc.code not in (429, 500, 502, 503, 504):
                 raise RuntimeError(last) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
             last = str(exc)
-        import time
         time.sleep(delay)
-        delay = min(delay * 2, 30)
+        delay = min(delay * 2, 5.0)
     raise RuntimeError(last)
 
 
-def fetch_range(url: str, start: int, end: int) -> bytes:
-    delay = 2.0
+def fetch_range(url: str, start: int, end: int, timeout: int = 20) -> bytes:
+    delay = 1.0
+    expected_len = end - start
     last = "range failed"
-    for _ in range(4):
+    for _ in range(3):
         req = urllib.request.Request(
             url,
             headers={"User-Agent": UA, "Range": f"bytes={start}-{end - 1}"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as res:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
                 if res.status not in (200, 206):
                     raise RuntimeError(f"{res.status} {url}")
-                return res.read()
+                data = res.read()
+                if res.status == 206 and len(data) != expected_len:
+                    raise RuntimeError(f"incomplete range {len(data)}/{expected_len} {url}")
+                return data
         except urllib.error.HTTPError as exc:
             last = f"{exc.code} {url}"
             if exc.code not in (429, 500, 502, 503, 504):
                 raise RuntimeError(last) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError, RuntimeError) as exc:
             last = str(exc)
-        import time
         time.sleep(delay)
-        delay = min(delay * 2, 30)
+        delay = min(delay * 2, 5.0)
     raise RuntimeError(last)
 
 
@@ -249,8 +263,21 @@ def step_markers(model: str, run: datetime, hour: int) -> list[str]:
 
 
 def cycle_steps_ready(model: str, run: datetime) -> bool:
-    urls = [url for hour in hours(model, run) for url in step_markers(model, run, hour)]
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    step_hours = hours(model, run)
+    if model == "icon":
+        anchor_hours = {step_hours[0], step_hours[-1]}
+        if len(step_hours) > 1:
+            anchor_hours.add(step_hours[1])
+        urls: list[str] = []
+        for hour in step_hours:
+            if hour in anchor_hours:
+                urls.extend(step_markers(model, run, hour))
+            else:
+                urls.append(icon_url("T_2M", run, hour))
+                urls.append(icon_url("FI", run, hour, ICON_LEVEL_PA[500]))
+    else:
+        urls = [url for hour in step_hours for url in step_markers(model, run, hour)]
+    with ThreadPoolExecutor(max_workers=24) as pool:
         ready = list(pool.map(head_ok, urls))
     missing = [url for url, exists in zip(urls, ready) if not exists]
     if missing:
@@ -279,7 +306,8 @@ def discover(
             continue
         final_hour = hours(model, run)[-1]
         final_markers = step_markers(model, run, final_hour)
-        final_ready = [head_ok(url) for url in final_markers]
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            final_ready = list(pool.map(head_ok, final_markers))
         if not all(final_ready):
             missing = [url for url, ready in zip(final_markers, final_ready) if not ready]
             print(
@@ -343,11 +371,12 @@ def indexes(lat1: float, lon1: float, di: float, dj: float, jpos: int, ni: int, 
 
 
 def decode(buf: bytes, j0: int, j1: int, i0: int, i1: int, ni: int) -> np.ndarray:
-    gid = codes_new_from_message(buf)
-    try:
-        vals = np.asarray(codes_get_values(gid), dtype=np.float32)
-    finally:
-        codes_release(gid)
+    with ECCODES_LOCK:
+        gid = codes_new_from_message(buf)
+        try:
+            vals = np.asarray(codes_get_values(gid), dtype=np.float32)
+        finally:
+            codes_release(gid)
     return np.array(vals.reshape((-1, ni))[j0 : j1 + 1, i0 : i1 + 1], dtype=np.float32, copy=True)
 
 
@@ -379,9 +408,6 @@ def convert_ecmwf(name: str, field: np.ndarray) -> np.ndarray:
         return np.round(field * 36) / 10
     if name == "mslp":
         return np.round(field / 10) / 10
-    if name == "clouds":
-        scale = 100.0 if float(np.nanmax(field)) <= 1.5 else 1.0
-        return np.clip(np.rint(field * scale), 0, 100)
     if name == "precip":
         return field
     if name.startswith("rh"):
@@ -401,7 +427,7 @@ def convert_gfs(name: str, field: np.ndarray) -> np.ndarray:
         return np.round(field * 36) / 10
     if name == "mslp":
         return np.round(field / 10) / 10
-    if name.startswith("rh") or name == "clouds":
+    if name.startswith("rh"):
         return np.clip(np.rint(field), 0, 100)
     if name.startswith("z") or name == "cape":
         out = field.astype(np.float32, copy=True)
@@ -492,7 +518,6 @@ def gfs_name(gid) -> str | None:
         "gust": "gusts",
         "msl": "mslp",
         "prmsl": "mslp",
-        "tcc": "clouds",
         "cape": "cape",
         "mucape": "cape",
     }
@@ -537,7 +562,6 @@ def gfs_index_spans(text: str) -> list[tuple[str, int, int]]:
                 ":VGRD:10 m above ground:",
                 ":GUST:",
                 ":PRMSL:",
-                ":TCDC:",
                 ":CAPE:",
                 ":TMP:850 mb:",
                 ":RH:850 mb:",
@@ -605,24 +629,26 @@ def decode_gfs_step(blob: bytes) -> tuple[dict[str, np.ndarray], dict]:
         length = int.from_bytes(raw[offset + 8 : offset + 16], "big")
         chunk = raw[offset : offset + length]
         offset += length
-        gid = codes_new_from_message(chunk)
-        try:
-            name = gfs_name(gid)
-            if not name:
-                continue
-            meta = crop_meta(gid)
-            j0, j1, i0, i1, lats, lons = indexes(*meta)
-            grid = decode(chunk, j0, j1, i0, i1, meta[5])
-            if geo is None:
-                geo = {"lats": lats, "lons": lons}
-            if name == "precip":
-                window = gfs_window(gid)
-                if window:
-                    rains.append((window[0], window[1], grid))
-            elif name not in fields:
-                fields[name] = grid
-        finally:
-            codes_release(gid)
+        with ECCODES_LOCK:
+            gid = codes_new_from_message(chunk)
+            try:
+                name = gfs_name(gid)
+                if not name:
+                    continue
+                meta = crop_meta(gid)
+                j0, j1, i0, i1, lats, lons = indexes(*meta)
+                vals = np.asarray(codes_get_values(gid), dtype=np.float32)
+                window = gfs_window(gid) if name == "precip" else None
+            finally:
+                codes_release(gid)
+        grid = np.array(vals.reshape((-1, meta[5]))[j0 : j1 + 1, i0 : i1 + 1], dtype=np.float32, copy=True)
+        if geo is None:
+            geo = {"lats": lats, "lons": lons}
+        if name == "precip":
+            if window:
+                rains.append((window[0], window[1], grid))
+        elif name not in fields:
+            fields[name] = grid
     if geo is None:
         raise RuntimeError("gfs step produced no grid")
     if rains:
@@ -644,10 +670,12 @@ def decode_gfs_step(blob: bytes) -> tuple[dict[str, np.ndarray], dict]:
 
 def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], dict]:
     rows: list[tuple[str, str, int, int]] = []
-    for level_type in ("sfc", "pl"):
-        index_url = ecmwf_index_url(run, hour, level_type)
+    index_urls = [(lt, ecmwf_index_url(run, hour, lt)) for lt in ("sfc", "pl")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        index_texts = list(pool.map(lambda item: (item[1], fetch(item[1]).decode("utf-8", "replace")), index_urls))
+    for index_url, text in index_texts:
         base = index_url[: -len(".index")]
-        for line in fetch(index_url).decode("utf-8", "replace").splitlines():
+        for line in text.splitlines():
             if not line.strip():
                 continue
             row = json.loads(line)
@@ -663,28 +691,30 @@ def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], di
     if not any(name == "t850" for name, _, _, _ in rows):
         raise RuntimeError(f"ecmwf 0.1 missing 850 hPa temperature at +{hour}h")
     blobs: dict[str, bytes] = {}
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         futs = {
             pool.submit(fetch_range, base + ".grib2", off, off + ln): name
             for name, base, off, ln in rows
         }
         for fut in as_completed(futs):
             blobs[futs[fut]] = fut.result()
-    gid = codes_new_from_message(blobs["t2m"])
-    try:
-        meta = crop_meta(gid)
-    finally:
-        codes_release(gid)
+    with ECCODES_LOCK:
+        gid = codes_new_from_message(blobs["t2m"])
+        try:
+            meta = crop_meta(gid)
+        finally:
+            codes_release(gid)
     j0, j1, i0, i1, lats, lons = indexes(*meta)
     fields = {}
     for name, buf in blobs.items():
         if name == "gusts":
-            gust_gid = codes_new_from_message(buf)
-            try:
-                param_id = int(codes_get(gust_gid, "paramId"))
-                short_name = str(codes_get(gust_gid, "shortName"))
-            finally:
-                codes_release(gust_gid)
+            with ECCODES_LOCK:
+                gust_gid = codes_new_from_message(buf)
+                try:
+                    param_id = int(codes_get(gust_gid, "paramId"))
+                    short_name = str(codes_get(gust_gid, "shortName"))
+                finally:
+                    codes_release(gust_gid)
             if param_id != 49 or short_name != "10fg":
                 raise RuntimeError(
                     f"ECMWF gust message is not native 10fg (paramId={param_id}, shortName={short_name})"
@@ -783,21 +813,26 @@ def icon_nearest_index(
     for n, key in enumerate(zip(bi.tolist(), bj.tolist())):
         buckets.setdefault((int(key[0]), int(key[1])), []).append(n)
     packed = {key: np.asarray(vals, dtype=np.int32) for key, vals in buckets.items()}
+    cand_cache: dict[tuple[int, int], np.ndarray] = {}
     out = np.empty((len(lats), len(lons)), dtype=np.int64)
     for j, la in enumerate(lats):
         ii = int(np.floor((la - (SOUTH - pad)) / bin_deg))
         row_cos = float(np.cos(np.deg2rad(la)))
         for i, lo in enumerate(lons):
             jj = int(np.floor((lo - (WEST - pad)) / bin_deg))
-            parts = []
-            for di in (-1, 0, 1):
-                for dj in (-1, 0, 1):
-                    hit = packed.get((ii + di, jj + dj))
-                    if hit is not None:
-                        parts.append(hit)
-            if not parts:
-                raise RuntimeError(f"no ICON cell near {la}, {lo}")
-            cand = parts[0] if len(parts) == 1 else np.concatenate(parts)
+            bin_key = (ii, jj)
+            cand = cand_cache.get(bin_key)
+            if cand is None:
+                parts = []
+                for di in (-1, 0, 1):
+                    for dj in (-1, 0, 1):
+                        hit = packed.get((ii + di, jj + dj))
+                        if hit is not None:
+                            parts.append(hit)
+                if not parts:
+                    raise RuntimeError(f"no ICON cell near {la}, {lo}")
+                cand = parts[0] if len(parts) == 1 else np.concatenate(parts)
+                cand_cache[bin_key] = cand
             dlat = slat[cand] - la
             dlon = (slon[cand] - lo) * row_cos
             out[j, i] = sel[int(cand[int(np.argmin(dlat * dlat + dlon * dlon))])]
@@ -810,11 +845,12 @@ def grib_values(buf: bytes) -> np.ndarray | None:
         buf = bz2.decompress(buf)
     if len(buf) < 16 or not buf.startswith(b"GRIB"):
         return None
-    gid = codes_new_from_message(buf)
-    try:
-        values = np.asarray(codes_get_values(gid), dtype=np.float64)
-    finally:
-        codes_release(gid)
+    with ECCODES_LOCK:
+        gid = codes_new_from_message(buf)
+        try:
+            values = np.asarray(codes_get_values(gid), dtype=np.float64)
+        finally:
+            codes_release(gid)
     values[np.abs(values) > 1.0e10] = np.nan
     return values
 
@@ -826,8 +862,10 @@ def icon_gather(values: np.ndarray, index: np.ndarray) -> np.ndarray:
 
 
 def load_icon_index(run: datetime) -> np.ndarray:
-    lat = grib_values(fetch(icon_url("CLAT", run, 0)))
-    lon = grib_values(fetch(icon_url("CLON", run, 0)))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        lat_raw, lon_raw = list(pool.map(fetch, (icon_url("CLAT", run, 0), icon_url("CLON", run, 0))))
+    lat = grib_values(lat_raw)
+    lon = grib_values(lon_raw)
     if lat is None or lon is None or lat.shape != lon.shape:
         raise RuntimeError("ICON cell coordinates are unreadable")
     return icon_nearest_index(lat, lon)
@@ -840,10 +878,6 @@ def convert_icon(name: str, field: np.ndarray) -> np.ndarray:
         return np.round(field * 36) / 10
     if name == "mslp":
         return np.round(field / 10) / 10
-    if name == "clouds":
-        finite = field[np.isfinite(field)]
-        scale = 100.0 if finite.size and float(finite.max()) <= 1.5 else 1.0
-        return np.clip(np.rint(field * scale), 0, 100)
     if name.startswith("rh"):
         return np.clip(np.rint(field), 0, 100)
     if name.startswith("z"):
@@ -855,18 +889,25 @@ def convert_icon(name: str, field: np.ndarray) -> np.ndarray:
     return field
 
 
-def pull_icon_step(run: datetime, hour: int, index: np.ndarray | None = None) -> tuple[dict[str, np.ndarray], dict]:
+def pull_icon_step(run: datetime, hour: int, index: np.ndarray | None = None, *, workers: int = 12) -> tuple[dict[str, np.ndarray], dict]:
     grid_index = index if index is not None else load_icon_index(run)
     shape = grid_index.shape
     fields: dict[str, np.ndarray] = {}
-    for _param, url, name in icon_requests(run, hour):
+
+    def fetch_and_crop(url: str, name: str) -> tuple[str, np.ndarray]:
         raw = grib_values(fetch(url))
         if raw is None:
             if name == "precip" and hour == 0:
-                fields[name] = np.zeros(shape, dtype=np.float32)
-                continue
+                return name, np.zeros(shape, dtype=np.float32)
             raise RuntimeError(f"ICON +{hour}h {name} is empty")
-        fields[name] = convert_icon(name, icon_gather(raw, grid_index))
+        return name, convert_icon(name, icon_gather(raw, grid_index))
+
+    requests = icon_requests(run, hour)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = [pool.submit(fetch_and_crop, url, name) for _param, url, name in requests]
+        for fut in as_completed(futs):
+            name, arr = fut.result()
+            fields[name] = arr
     if hour == 0 and "gusts" not in fields:
         fields["gusts"] = np.full(shape, np.nan, dtype=np.float32)
     lats, lons = icon_axes()
@@ -880,13 +921,30 @@ def assemble(model: str, run: datetime) -> dict:
     windows = []
     notes = []
     icon_index = load_icon_index(run) if model == "icon" else None
-    for hour in hours(model, run):
+    step_hours = hours(model, run)
+    required = published_names(model)
+
+    def fetch_step(hour: int) -> tuple[dict[str, np.ndarray], dict]:
         if model == "ecmwf":
-            fields, geo = pull_ecmwf_step(run, hour)
-        elif model == "gfs":
-            fields, geo = decode_gfs_step(pull_gfs_blob(run, hour))
-        else:
-            fields, geo = pull_icon_step(run, hour, icon_index)
+            return pull_ecmwf_step(run, hour)
+        if model == "gfs":
+            return decode_gfs_step(pull_gfs_blob(run, hour))
+        return pull_icon_step(run, hour, icon_index, workers=8)
+
+    step_workers = {"ecmwf": 6, "gfs": 8, "icon": 3}[model]
+    step_results: list[tuple[dict[str, np.ndarray], dict] | None] = [None] * len(step_hours)
+    with ThreadPoolExecutor(max_workers=step_workers) as pool:
+        futs = {pool.submit(fetch_step, hour): (idx, hour) for idx, hour in enumerate(step_hours)}
+        for fut in as_completed(futs):
+            idx, hour = futs[fut]
+            step_results[idx] = fut.result()
+            print(f"{model} +{hour}h", file=sys.stderr, flush=True)
+
+    for idx, hour in enumerate(step_hours):
+        result = step_results[idx]
+        if result is None:
+            raise RuntimeError(f"{model} +{hour}h step missing")
+        fields, geo = result
         if lats is None:
             lats, lons = geo["lats"], geo["lons"]
         elif geo["lats"] != lats or geo["lons"] != lons:
@@ -914,12 +972,10 @@ def assemble(model: str, run: datetime) -> dict:
         else:
             windows.append(geo.get("window"))
         finish_derived(fields)
-        required = [name for name in published_names(model) if name not in ("lit", "lifted")]
         missing = [name for name in required if name not in fields]
         if missing:
             raise RuntimeError(f"+{hour}h missing {', '.join(missing)}")
         frames.append(fields)
-        print(f"{model} +{hour}h", file=sys.stderr, flush=True)
     if model == "gfs":
         if any(item is None for item in windows):
             raise RuntimeError("gfs precipitation window missing")
@@ -930,9 +986,6 @@ def assemble(model: str, run: datetime) -> dict:
         for frame, rain in zip(frames, reduced):
             frame["precip"] = rain
     stack = {name: np.stack([frame[name] for frame in frames]).astype(np.float32) for name in required}
-    empty = np.full((len(frames), len(lats), len(lons)), np.nan, dtype=np.float32)
-    stack["lit"] = empty.copy()
-    stack["lifted"] = empty.copy()
     pack = {"model": model, "run": run, "lats": lats, "lons": lons, "fields": stack}
     if notes:
         pack["notes"] = notes
@@ -1004,12 +1057,18 @@ def bundle_files(pack: dict) -> tuple[dict[str, bytes], dict]:
     files: dict[str, bytes] = {}
     digests = {}
     nx, ny = grid_spec(pack["model"])["nx"], grid_spec(pack["model"])["ny"]
-    for name, values in pack["fields"].items():
+
+    def pack_one(item: tuple[str, np.ndarray]) -> tuple[str, bytes, dict]:
+        name, values = item
         if values.shape != (len(times), ny, nx):
             raise RuntimeError(f"{name} shape {values.shape}")
         payload = gzip_f32(values)
-        files[f"{name}.f32.bin"] = payload
-        digests[name] = {"sha256": sha256(payload), "bytes": len(payload)}
+        return name, payload, {"sha256": sha256(payload), "bytes": len(payload)}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for name, payload, digest in pool.map(pack_one, pack["fields"].items()):
+            files[f"{name}.f32.bin"] = payload
+            digests[name] = digest
     return files, digests
 
 
@@ -1040,7 +1099,6 @@ def meta_of(model: str, pack: dict, digests: dict) -> dict:
         "run": iso_of(run),
         "modelLabel": label,
         "source": source,
-        "litReady": False,
         "fields": list(pack["fields"]),
         "digests": digests,
         "qualityNotes": pack.get("notes", []),
@@ -1273,6 +1331,9 @@ def publish_model(site: Path, model: str, *, keep: int = KEEP_DEFAULT, now: date
     try:
         run = discover(model, now)
         if current_cycle_ok(site, model, run):
+            prune(site, model, keep)
+            if status.get("ok") is False:
+                write_status(site, model, ok=True, run=iso_of(run), error=None, fail_count=0)
             print(f"{model} already published with valid {horizon_hours(model, run)}h payload {iso_of(run)}")
             return "skip"
         if backoff_active(site, model, run):

@@ -13,7 +13,7 @@ def sample_pack(run: datetime, model: str = "ecmwf") -> dict:
     shape = (len(publish.hours(model, run)), spec["ny"], spec["nx"])
     lats = [round(publish.SOUTH + spec["spacing"] * j, 3) for j in range(spec["ny"])]
     lons = [round(publish.WEST + spec["spacing"] * i, 3) for i in range(spec["nx"])]
-    names = [name for name in publish.published_names(model) if name not in ("lit", "lifted")]
+    names = list(publish.published_names(model))
     fields = {name: np.zeros(shape, dtype=np.float32) for name in names}
     fields["t2m"][:] = 28
     fields["td2m"][:] = 14
@@ -24,8 +24,6 @@ def sample_pack(run: datetime, model: str = "ecmwf") -> dict:
     fields["z700"][:] = 3100
     fields["z300"][:] = 9600
     fields["u10"][:] = 12
-    fields["lit"] = np.full(shape, np.nan, dtype=np.float32)
-    fields["lifted"] = np.full(shape, np.nan, dtype=np.float32)
     return {"model": model, "run": run, "lats": lats, "lons": lons, "fields": fields}
 
 
@@ -263,8 +261,8 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(missing, ["tcwv", "u100", "v100", "mx2t3", "mn2t3", "ptype"])
         self.assertTrue(np.isnan(fields["mx2t3"]).all())
         self.assertTrue(np.array_equal(fields["skt"], np.full((2, 2), 30.0, dtype=np.float32)))
-        self.assertEqual(publish.published_names("gfs"), list(publish.CORE) + ["lit", "lifted"])
-        self.assertEqual(publish.published_names("ecmwf")[-9:], list(publish.ECMWF_DISPLAY) + ["lit", "lifted"])
+        self.assertEqual(publish.published_names("gfs"), list(publish.CORE))
+        self.assertEqual(publish.published_names("ecmwf")[-len(publish.ECMWF_DISPLAY):], list(publish.ECMWF_DISPLAY))
 
     def test_icon_native_horizons_follow_the_german_cycles(self):
         long_run = datetime(2026, 12, 5, 0, tzinfo=timezone.utc)
@@ -316,6 +314,35 @@ class PublishTests(unittest.TestCase):
         meta["horizonHours"] = 177
         with self.assertRaises(RuntimeError):
             publish.validate_meta(meta, "icon")
+
+    def test_excluded_and_empty_fields_are_never_published_or_fetched(self):
+        excluded = {"clouds", "lit", "lightning", "lifted", "vort500"}
+        self.assertEqual(publish.KEEP_DEFAULT, 2)
+        for model in ("ecmwf", "gfs", "icon"):
+            names = set(publish.published_names(model))
+            self.assertFalse(names & excluded, f"{model} unexpectedly includes {names & excluded}")
+        self.assertNotIn("CLCT", publish.ICON_SURFACE)
+        self.assertNotIn("tcc", publish.ECMWF_SURFACE)
+        self.assertEqual(publish.gfs_index_spans("1:0:TCDC:entire atmosphere:\n2:100:TMP:2 m above ground:\n3:200:APCP:surface:\n"), [("field", 100, 200)])
+        self.assertIsNone(publish.ecmwf_want({"param": "tcc", "levtype": "sfc"}))
+        self.assertIsNone(publish.ecmwf_want({"param": "vo", "levtype": "pl", "levelist": "500"}))
+        run = datetime(2026, 12, 5, 6, tzinfo=timezone.utc)
+        self.assertFalse(any("CLCT" in url for _p, url, _n in publish.icon_requests(run, 3)))
+
+    def test_head_ok_retries_transient_error(self):
+        from unittest.mock import patch
+
+        class Response:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        url = "https://example.invalid/retry.index"
+        with patch("publish.urllib.request.urlopen", side_effect=[TimeoutError("timed out"), Response()]) as mocked:
+            self.assertTrue(publish.head_ok(url))
+        self.assertEqual(mocked.call_count, 2)
 
 
 if __name__ == "__main__":

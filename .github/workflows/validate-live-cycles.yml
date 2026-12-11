@@ -21,7 +21,7 @@ concurrency:
 jobs:
   validate-live:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 15
     steps:
       - name: Checkout candidate publisher
         uses: actions/checkout@v4

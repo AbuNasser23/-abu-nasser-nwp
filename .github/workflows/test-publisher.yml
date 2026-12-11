@@ -34,7 +34,7 @@ concurrency:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -94,7 +94,7 @@ jobs:
 
       - name: Validate and package complete ECMWF 0.1 240-hour cycle without changing data pointers
         id: full_cycle
-        timeout-minutes: 165
+        timeout-minutes: 10
         run: |
           python - <<'PY'
           import json
