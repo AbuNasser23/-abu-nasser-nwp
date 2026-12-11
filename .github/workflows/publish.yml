@@ -49,7 +49,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
 
     steps:
       - name: Checkout repository
@@ -82,7 +82,7 @@ jobs:
           declare -A STARTS=()
           for model in $MODELS; do
             STARTS[$model]=$(date +%s)
-            timeout 270 python publish.py --model "$model" --site . --keep 2 \
+            timeout 480 python publish.py --model "$model" --site . --keep 2 \
               > "$RUNNER_TEMP/nwp-logs/${model}.out" \
               2> "$RUNNER_TEMP/nwp-logs/${model}.err" &
             PIDS[$model]=$!

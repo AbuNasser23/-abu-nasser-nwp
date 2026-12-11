@@ -362,7 +362,8 @@ def cycle_steps_ready(model: str, run: datetime) -> bool:
                 urls.append(icon_url("FI", run, hour, ICON_LEVEL_PA[500]))
     else:
         urls = [url for hour in step_hours for url in step_markers(model, run, hour)]
-    with ThreadPoolExecutor(max_workers=24) as pool:
+    probe_workers = 6 if model == "ecmwf" else 24
+    with ThreadPoolExecutor(max_workers=probe_workers) as pool:
         ready = list(pool.map(head_ok, urls))
     missing = [url for url, exists in zip(urls, ready) if not exists]
     if missing:
@@ -391,7 +392,8 @@ def discover(
             continue
         final_hour = hours(model, run)[-1]
         final_markers = step_markers(model, run, final_hour)
-        with ThreadPoolExecutor(max_workers=16) as pool:
+        final_workers = 6 if model == "ecmwf" else 16
+        with ThreadPoolExecutor(max_workers=final_workers) as pool:
             final_ready = list(pool.map(head_ok, final_markers))
         if not all(final_ready):
             missing = [url for url, ready in zip(final_markers, final_ready) if not ready]
@@ -790,7 +792,7 @@ def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], di
         for s, e in merged:
             fetch_jobs.append((grib_url, s, e))
     fetched: dict[tuple[str, int, int], bytes] = {}
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         futs = {
             pool.submit(fetch_range, grib_url, s, e): (grib_url, s, e)
             for grib_url, s, e in fetch_jobs
