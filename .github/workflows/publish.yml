@@ -47,10 +47,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  ecmwf:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'ecmwf' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -65,56 +65,247 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -q numpy eccodes requests
 
-      - name: Publish models in parallel
-        id: fetch
-        env:
-          TARGET_MODEL: ${{ inputs.model || 'all' }}
+      - name: Publish ECMWF
+        id: run
         run: |
-          set -u
-          if [ "$TARGET_MODEL" = "all" ]; then
-            MODELS="ecmwf gfs icon"
-          else
-            MODELS="$TARGET_MODEL"
+          set +e
+          timeout 1200 python publish.py --model ecmwf --site . --keep 2
+          rc=$?
+          echo "rc=${rc}" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::ecmwf publish failed (exit ${rc})"
           fi
+          exit 0
 
-          mkdir -p "$RUNNER_TEMP/nwp-logs"
-          declare -A PIDS=()
-          declare -A STARTS=()
-          for model in $MODELS; do
-            STARTS[$model]=$(date +%s)
-            timeout 480 python publish.py --model "$model" --site . --keep 2 \
-              > "$RUNNER_TEMP/nwp-logs/${model}.out" \
-              2> "$RUNNER_TEMP/nwp-logs/${model}.err" &
-            PIDS[$model]=$!
-          done
-
-          ecmwf_rc=0
-          gfs_rc=0
-          icon_rc=0
-          for model in $MODELS; do
-            rc=0
-            wait "${PIDS[$model]}" || rc=$?
-            elapsed=$(( $(date +%s) - ${STARTS[$model]} ))
-            echo "=== ${model} (exit ${rc}, ${elapsed}s) ==="
-            cat "$RUNNER_TEMP/nwp-logs/${model}.out" || true
-            cat "$RUNNER_TEMP/nwp-logs/${model}.err" >&2 || true
-            if [ "$rc" -ne 0 ]; then
-              last_err=$(tail -n 3 "$RUNNER_TEMP/nwp-logs/${model}.err" 2>/dev/null | tr '\n' ' ')
-              echo "::error title=${model} publish failed (exit ${rc} after ${elapsed}s)::${last_err:-timed out or failed}"
-            fi
-            eval "${model}_rc=${rc}"
-          done
-
-          {
-            echo "ecmwf_rc=${ecmwf_rc}"
-            echo "gfs_rc=${gfs_rc}"
-            echo "icon_rc=${icon_rc}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Save published data
-        if: always()
+      - name: Stage ECMWF changes for upload
+        if: ${{ !cancelled() }}
         run: |
           set -e
+          find ecmwf -maxdepth 3 -type d -name '.*.partial' -exec rm -rf {} + 2>/dev/null || true
+          mkdir -p "$RUNNER_TEMP/pkg"
+          ls -1 ecmwf/cycles 2>/dev/null > "$RUNNER_TEMP/pkg/ecmwf.keep" || true
+          git status --porcelain --untracked-files=all -z -- ecmwf | python3 -c '
+          import os, shutil, sys
+          from pathlib import Path
+          raw = sys.stdin.buffer.read().split(b"\0")
+          dst_root = Path(os.environ["RUNNER_TEMP"]) / "pkg"
+          it = iter(raw)
+          for entry in it:
+              if not entry:
+                  continue
+              status = entry[:2].decode()
+              rel = entry[3:].decode()
+              if "R" in status or "C" in status:
+                  next(it, b"")
+              if "D" in status:
+                  continue
+              src = Path(rel)
+              if src.is_file():
+                  out = dst_root / rel
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, out)
+          '
+
+      - name: Upload ECMWF artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nwp-ecmwf
+          path: ${{ runner.temp }}/pkg
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Fail job if ECMWF failed
+        if: ${{ steps.run.outputs.rc != '0' }}
+        run: exit "${{ steps.run.outputs.rc }}"
+
+  gfs:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'gfs' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: python -m pip install -q numpy eccodes requests
+
+      - name: Publish GFS
+        id: run
+        run: |
+          set +e
+          timeout 480 python publish.py --model gfs --site . --keep 2
+          rc=$?
+          echo "rc=${rc}" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::gfs publish failed (exit ${rc})"
+          fi
+          exit 0
+
+      - name: Stage GFS changes for upload
+        if: ${{ !cancelled() }}
+        run: |
+          set -e
+          find gfs -maxdepth 3 -type d -name '.*.partial' -exec rm -rf {} + 2>/dev/null || true
+          mkdir -p "$RUNNER_TEMP/pkg"
+          ls -1 gfs/cycles 2>/dev/null > "$RUNNER_TEMP/pkg/gfs.keep" || true
+          git status --porcelain --untracked-files=all -z -- gfs | python3 -c '
+          import os, shutil, sys
+          from pathlib import Path
+          raw = sys.stdin.buffer.read().split(b"\0")
+          dst_root = Path(os.environ["RUNNER_TEMP"]) / "pkg"
+          it = iter(raw)
+          for entry in it:
+              if not entry:
+                  continue
+              status = entry[:2].decode()
+              rel = entry[3:].decode()
+              if "R" in status or "C" in status:
+                  next(it, b"")
+              if "D" in status:
+                  continue
+              src = Path(rel)
+              if src.is_file():
+                  out = dst_root / rel
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, out)
+          '
+
+      - name: Upload GFS artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nwp-gfs
+          path: ${{ runner.temp }}/pkg
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Fail job if GFS failed
+        if: ${{ steps.run.outputs.rc != '0' }}
+        run: exit "${{ steps.run.outputs.rc }}"
+
+  icon:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'icon' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: python -m pip install -q numpy eccodes requests
+
+      - name: Publish ICON
+        id: run
+        run: |
+          set +e
+          timeout 600 python publish.py --model icon --site . --keep 2
+          rc=$?
+          echo "rc=${rc}" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::icon publish failed (exit ${rc})"
+          fi
+          exit 0
+
+      - name: Stage ICON changes for upload
+        if: ${{ !cancelled() }}
+        run: |
+          set -e
+          find icon -maxdepth 3 -type d -name '.*.partial' -exec rm -rf {} + 2>/dev/null || true
+          mkdir -p "$RUNNER_TEMP/pkg"
+          ls -1 icon/cycles 2>/dev/null > "$RUNNER_TEMP/pkg/icon.keep" || true
+          git status --porcelain --untracked-files=all -z -- icon | python3 -c '
+          import os, shutil, sys
+          from pathlib import Path
+          raw = sys.stdin.buffer.read().split(b"\0")
+          dst_root = Path(os.environ["RUNNER_TEMP"]) / "pkg"
+          it = iter(raw)
+          for entry in it:
+              if not entry:
+                  continue
+              status = entry[:2].decode()
+              rel = entry[3:].decode()
+              if "R" in status or "C" in status:
+                  next(it, b"")
+              if "D" in status:
+                  continue
+              src = Path(rel)
+              if src.is_file():
+                  out = dst_root / rel
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, out)
+          '
+
+      - name: Upload ICON artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nwp-icon
+          path: ${{ runner.temp }}/pkg
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Fail job if ICON failed
+        if: ${{ steps.run.outputs.rc != '0' }}
+        run: exit "${{ steps.run.outputs.rc }}"
+
+  publish:
+    needs: [ecmwf, gfs, icon]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Download model artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pkg
+          merge-multiple: true
+
+      - name: Apply model updates and save published data
+        run: |
+          set -e
+          apply_pkg() {
+            local pkg="$RUNNER_TEMP/pkg"
+            for model in ecmwf gfs icon; do
+              if [ -s "$pkg/${model}.keep" ] && [ -d "${model}/cycles" ]; then
+                for dir in "${model}/cycles"/*; do
+                  [ -d "$dir" ] || continue
+                  base=$(basename "$dir")
+                  if ! grep -Fxq "$base" "$pkg/${model}.keep"; then
+                    rm -rf "$dir"
+                  fi
+                done
+              fi
+              if [ -d "$pkg/$model" ]; then
+                mkdir -p "$model"
+                cp -a "$pkg/$model/." "$model/"
+              fi
+            done
+          }
+
+          apply_pkg
           find ecmwf gfs icon -maxdepth 3 -type d -name '.*.partial' -exec rm -rf {} + 2>/dev/null || true
 
           git config user.name "github-actions[bot]"
@@ -132,13 +323,6 @@ jobs:
             exit 0
           fi
 
-          mkdir -p "$RUNNER_TEMP/nwp-backup"
-          for dir in ecmwf gfs icon; do
-            if [ -d "$dir" ]; then
-              cp -a "$dir" "$RUNNER_TEMP/nwp-backup/"
-            fi
-          done
-
           git commit -m "Update automatic weather data"
 
           for attempt in 1 2 3; do
@@ -149,12 +333,8 @@ jobs:
             echo "Push race on attempt $attempt; syncing shallow main and re-applying updates."
             git fetch --depth=1 origin main
             git reset --hard origin/main
-            for dir in ecmwf gfs icon; do
-              if [ -d "$RUNNER_TEMP/nwp-backup/$dir" ]; then
-                rm -rf "$dir"
-                cp -a "$RUNNER_TEMP/nwp-backup/$dir" "./$dir"
-              fi
-            done
+            apply_pkg
+            find ecmwf gfs icon -maxdepth 3 -type d -name '.*.partial' -exec rm -rf {} + 2>/dev/null || true
             git add -A -- ecmwf gfs icon
             if git diff --cached --quiet; then
               echo "No changes left after syncing with main."
@@ -167,15 +347,15 @@ jobs:
           exit 1
 
       - name: Check publishing results
-        if: always()
+        if: ${{ !cancelled() }}
         env:
-          ECMWF_RC: ${{ steps.fetch.outputs.ecmwf_rc }}
-          GFS_RC: ${{ steps.fetch.outputs.gfs_rc }}
-          ICON_RC: ${{ steps.fetch.outputs.icon_rc }}
+          ECMWF_RES: ${{ needs.ecmwf.result }}
+          GFS_RES: ${{ needs.gfs.result }}
+          ICON_RES: ${{ needs.icon.result }}
         run: |
-          echo "Results: ecmwf=${ECMWF_RC:-skip} gfs=${GFS_RC:-skip} icon=${ICON_RC:-skip}"
-          if [ "${ECMWF_RC:-0}" -ne 0 ] || [ "${GFS_RC:-0}" -ne 0 ] || [ "${ICON_RC:-0}" -ne 0 ]; then
-            echo "::error::One or more models failed (ecmwf=${ECMWF_RC:-0}, gfs=${GFS_RC:-0}, icon=${ICON_RC:-0})."
+          echo "Results: ecmwf=${ECMWF_RES} gfs=${GFS_RES} icon=${ICON_RES}"
+          if [ "$ECMWF_RES" = "failure" ] || [ "$GFS_RES" = "failure" ] || [ "$ICON_RES" = "failure" ]; then
+            echo "::error::One or more model jobs failed (ecmwf=${ECMWF_RES}, gfs=${GFS_RES}, icon=${ICON_RES})."
             exit 1
           fi
           echo "NWP publishing completed successfully."

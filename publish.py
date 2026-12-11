@@ -252,7 +252,7 @@ def fetch(url: str, timeout: int = 20) -> bytes:
     raise RuntimeError(last)
 
 
-def fetch_range(url: str, start: int, end: int, timeout: int = 20) -> bytes:
+def fetch_range(url: str, start: int, end: int, timeout: int = 30) -> bytes:
     delay = 1.0
     expected_len = end - start
     last = "range failed"
@@ -461,7 +461,7 @@ def decode(buf: bytes, j0: int, j1: int, i0: int, i1: int, ni: int) -> np.ndarra
     with ECCODES_LOCK:
         gid = codes_new_from_message(buf)
         try:
-            vals = np.asarray(codes_get_values(gid), dtype=np.float32)
+            vals = codes_get_values(gid)
         finally:
             codes_release(gid)
     return np.array(vals.reshape((-1, ni))[j0 : j1 + 1, i0 : i1 + 1], dtype=np.float32, copy=True)
@@ -728,7 +728,7 @@ def decode_gfs_step(blob: bytes) -> tuple[dict[str, np.ndarray], dict]:
                     continue
                 meta = crop_meta(gid)
                 j0, j1, i0, i1, lats, lons = indexes(*meta)
-                vals = np.asarray(codes_get_values(gid), dtype=np.float32)
+                vals = codes_get_values(gid)
                 window = gfs_window(gid) if name == "precip" else None
             finally:
                 codes_release(gid)
@@ -792,7 +792,7 @@ def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], di
         for s, e in merged:
             fetch_jobs.append((grib_url, s, e))
     fetched: dict[tuple[str, int, int], bytes] = {}
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         futs = {
             pool.submit(fetch_range, grib_url, s, e): (grib_url, s, e)
             for grib_url, s, e in fetch_jobs
@@ -807,6 +807,7 @@ def pull_ecmwf_step(run: datetime, hour: int) -> tuple[dict[str, np.ndarray], di
                 if ms <= s and e <= me:
                     blobs[name] = fetched[(grib_url, ms, me)][s - ms : e - ms]
                     break
+    fetched.clear()
     with ECCODES_LOCK:
         gid = codes_new_from_message(blobs["t2m"])
         try:
@@ -1063,7 +1064,7 @@ def assemble(model: str, run: datetime) -> dict:
         worker = _icon_step_worker
         tasks = [(run, hour, icon_index) for hour in step_hours]
 
-    proc_workers = 2
+    proc_workers = 3 if model == "ecmwf" else 2
     with ProcessPoolExecutor(max_workers=proc_workers) as pool:
         futs = {pool.submit(worker, task): task[1] for task in tasks}
         for fut in as_completed(futs):
