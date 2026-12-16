@@ -159,9 +159,9 @@ def expected_times(run: datetime, model: str) -> list[str]:
     return [iso_of(run + timedelta(hours=hour)) for hour in hours(model, run)]
 
 
-def head_ok(url: str, timeout: int = 8) -> bool:
+def head_ok(url: str, timeout: int = 20) -> bool:
     """Probe an index URL; fall back to a one-byte GET if the host rejects HEAD."""
-    for attempt in range(2):
+    for attempt in range(3):
         req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
         fallback_get = False
         try:
@@ -360,6 +360,13 @@ def cycle_steps_ready(model: str, run: datetime) -> bool:
             else:
                 urls.append(icon_url("T_2M", run, hour))
                 urls.append(icon_url("FI", run, hour, ICON_LEVEL_PA[500]))
+    elif model == "ecmwf":
+        # ECMWF's index host is slow to answer HEAD requests and times out
+        # intermittently; probing every step turns those timeouts into false
+        # "incomplete cycle" failures. Probe anchor steps only (as for ICON);
+        # the real download still fails loudly if a step is truly missing.
+        anchor_hours = {step_hours[0], step_hours[1], step_hours[-2], step_hours[-1]}
+        urls = [url for hour in step_hours if hour in anchor_hours for url in step_markers(model, run, hour)]
     else:
         urls = [url for hour in step_hours for url in step_markers(model, run, hour)]
     probe_workers = 6 if model == "ecmwf" else 24
