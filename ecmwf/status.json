@@ -1,9 +1,9 @@
 {
   "model": "ecmwf",
   "ok": false,
-  "run": "2026-12-16T00:00:00Z",
-  "error": "401 https://data.ecmwf.int/forecasts/20261216/00z/ifs/0p1/oper/20261216000000-33h-oper-fc-pl.grib2",
-  "failCount": 3,
-  "nextAttempt": "2026-12-16T12:04:18Z",
-  "at": "2026-12-16T10:04:18Z"
+  "run": null,
+  "error": "no complete ecmwf cycle through its native horizon",
+  "failCount": 4,
+  "nextAttempt": "2026-12-16T14:13:23Z",
+  "at": "2026-12-16T10:13:23Z"
 }
