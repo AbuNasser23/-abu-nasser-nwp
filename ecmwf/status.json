@@ -1,9 +1,9 @@
 {
   "model": "ecmwf",
-  "ok": false,
-  "run": null,
-  "error": "no complete ecmwf cycle through its native horizon",
-  "failCount": 2,
-  "nextAttempt": "2026-12-16T09:03:44Z",
-  "at": "2026-12-16T08:03:44Z"
+  "ok": true,
+  "run": "2026-12-16T00:00:00Z",
+  "error": null,
+  "failCount": 0,
+  "nextAttempt": "2026-12-16T09:57:25Z",
+  "at": "2026-12-16T09:57:25Z"
 }
