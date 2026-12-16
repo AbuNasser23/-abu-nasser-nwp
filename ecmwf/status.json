@@ -3,7 +3,7 @@
   "ok": false,
   "run": null,
   "error": "no complete ecmwf cycle through its native horizon",
-  "failCount": 1,
-  "nextAttempt": "2026-12-16T08:19:34Z",
-  "at": "2026-12-16T07:49:34Z"
+  "failCount": 2,
+  "nextAttempt": "2026-12-16T09:03:44Z",
+  "at": "2026-12-16T08:03:44Z"
 }
