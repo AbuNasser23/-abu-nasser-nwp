@@ -50,7 +50,7 @@ jobs:
   ecmwf:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'ecmwf' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -69,7 +69,7 @@ jobs:
         id: run
         run: |
           set +e
-          timeout 1200 python publish.py --model ecmwf --site . --keep 2
+          timeout 2400 python publish.py --model ecmwf --site . --keep 2
           rc=$?
           echo "rc=${rc}" >> "$GITHUB_OUTPUT"
           if [ "$rc" -ne 0 ]; then
