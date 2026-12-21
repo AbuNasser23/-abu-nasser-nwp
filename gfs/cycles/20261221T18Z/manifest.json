@@ -1,0 +1,141 @@
+{
+  "model": "gfs",
+  "run": "2026-12-21T18:00:00Z",
+  "complete": true,
+  "horizonHours": 240,
+  "nx": 173,
+  "ny": 137,
+  "gridSpacing": 0.25,
+  "nT": 61,
+  "source": "NOAA GFS 0.25\u00b0 \u0645\u0628\u0627\u0634\u0631\u0629",
+  "fetchedAt": "2026-12-21T22:41:11Z",
+  "files": {
+    "t2m": {
+      "sha256": "17987928de66fe2a118b6f361a02e1b9bb8f3bd38eb1b6a2cfba7577f5142d80",
+      "bytes": 1588650
+    },
+    "td2m": {
+      "sha256": "c56c22eed232d4176c58ef3113ad7b298d86c2fe5332c21ad5a82dea7c62d122",
+      "bytes": 1813600
+    },
+    "rh2m": {
+      "sha256": "38990dbbd3f41d2154840b7446b96fa7e6335440af1132e9a48fdcbe464a0e4a",
+      "bytes": 1159146
+    },
+    "mslp": {
+      "sha256": "27b8e865ae6b319a573b0e1449d39c8e20b09fb5d5694e6293fa1483ebebb7ef",
+      "bytes": 1154192
+    },
+    "u10": {
+      "sha256": "77d263c4ee60b4c33ad17f1cb2a92d8b4ac103fb8ef191893ce2c2df8bb454f4",
+      "bytes": 2333157
+    },
+    "v10": {
+      "sha256": "d33d82774cc14e949cd8e652abaeba67da8bd4fe46ab34cf59213b9ed5e55c29",
+      "bytes": 2363233
+    },
+    "gusts": {
+      "sha256": "640c6b8df8cb0d95698ace474bfb087528933c22485adc3daba7d4cf1b555a97",
+      "bytes": 1667150
+    },
+    "precip": {
+      "sha256": "3527822ab5f8feeab1fc2b4ce94be3f20099cadc399f05d5130b9bca552ed1a1",
+      "bytes": 421742
+    },
+    "cape": {
+      "sha256": "cb37203f7c5ddfa0924ae5a3a8e6b4f9a52b525a6ef547296d112d01c6781fb0",
+      "bytes": 1135682
+    },
+    "t850": {
+      "sha256": "9f789ccfcf1797f6917b7abfc7c5013cfee3120c3ede9d904c84a40f02f306e0",
+      "bytes": 1445368
+    },
+    "rh850": {
+      "sha256": "6a6aaac04b140f2544c5601b6a751eda934f6a89452eff372ccfbe203475342a",
+      "bytes": 1292545
+    },
+    "td850": {
+      "sha256": "916c0a67a85f52258daf8ade69c4e8e8f4695fb034b5eba020c4df9f010e556c",
+      "bytes": 1946250
+    },
+    "z850": {
+      "sha256": "e6477f6408bf843f0230bb620cbc74ce1fdb06d707544cf5bd330113119d749f",
+      "bytes": 719490
+    },
+    "u850": {
+      "sha256": "614d51b7696701964e35187f5732cdd23187cd42f0f3f8d5c98e32751f785f9b",
+      "bytes": 2378483
+    },
+    "v850": {
+      "sha256": "c2080433466cf3f66f31231aaae4d61b7d435d8a92ac795b55ecbdaf5c007945",
+      "bytes": 2432838
+    },
+    "t700": {
+      "sha256": "9a5c346c9a01eb87c3e9ab75bf9c32b1b42dc822bfd6e2a36682288a84a49be0",
+      "bytes": 1144103
+    },
+    "rh700": {
+      "sha256": "957725d0abf6efb78ba5deb170b9f35a751d9c7cb98c7dd17b520f6f9b9f5148",
+      "bytes": 1032162
+    },
+    "td700": {
+      "sha256": "091c84f86898187f57726afeffa35f13f7d13c58c1a3413fe9a64a2a27e19fd5",
+      "bytes": 1847123
+    },
+    "z700": {
+      "sha256": "5d842b43628b0dd357532a5027686eec23bcda67569967f614a4213c1dc40693",
+      "bytes": 614720
+    },
+    "u700": {
+      "sha256": "9c934a7d0a58a639943d17a6d52e2c89dae82ad37cd0f5c907fcb08994749ed6",
+      "bytes": 2349275
+    },
+    "v700": {
+      "sha256": "8ea1e68e12f76b132331ebc3f75df0b9c62041d9db3324908cdefd8be7debdb0",
+      "bytes": 2329474
+    },
+    "t500": {
+      "sha256": "2863f93006706fb75a8d17bc98f98d069d01395e8f34373f98867db1e5946029",
+      "bytes": 1028509
+    },
+    "rh500": {
+      "sha256": "e679efc4f8a565ef943d929e20bce41717a8e2405b7b2a396c12afb69977370e",
+      "bytes": 1037989
+    },
+    "z500": {
+      "sha256": "1e28b985c96e5465ba209dd4574b8b17da2f7ee7b406e48039d0b01c61ecbc01",
+      "bytes": 704434
+    },
+    "u500": {
+      "sha256": "8343afc97775f75bcd66ea00cfe3ae56c8c7702b585569e5ff249d62cfda4c61",
+      "bytes": 1961695
+    },
+    "v500": {
+      "sha256": "6617edbb95478b1230f87614b27128de2563e9610f72775a8c08c07c9586d93f",
+      "bytes": 1886936
+    },
+    "t300": {
+      "sha256": "caeb585274b7dcc397a9365b17678057f7147b9489c5b7b6dd62c65b70b76805",
+      "bytes": 1004939
+    },
+    "rh300": {
+      "sha256": "a30f5e539dc6416242f4349ae248d0a257a6a6d841f9ede9ec4c7efd80743310",
+      "bytes": 1242535
+    },
+    "z300": {
+      "sha256": "29be345730b90c8d7e3262345b18998aa8dcd1e539792fdc86906bef4c4f5bdb",
+      "bytes": 863077
+    },
+    "u300": {
+      "sha256": "efcc5280ed45bf4ab46d69dc4cc5967c99b591d98b7342b153dcca30fd65b2b2",
+      "bytes": 2021938
+    },
+    "v300": {
+      "sha256": "ecc0487b00e90d5ee5a2f85d25986201cb199ece41f6363ee19f9a33d68827a8",
+      "bytes": 2112102
+    }
+  },
+  "notes": [
+    "gfs +0h APCP is absent at analysis; precip stored as zeros"
+  ]
+}
