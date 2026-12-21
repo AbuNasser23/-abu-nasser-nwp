@@ -1,9 +1,9 @@
 {
   "model": "ecmwf",
-  "ok": false,
-  "run": "2026-12-20T06:00:00Z",
-  "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
-  "failCount": 1,
-  "nextAttempt": "2026-12-21T20:47:41Z",
-  "at": "2026-12-21T20:17:41Z"
+  "ok": true,
+  "run": "2026-12-21T12:00:00Z",
+  "error": null,
+  "failCount": 0,
+  "nextAttempt": "2026-12-21T22:34:00Z",
+  "at": "2026-12-21T22:34:00Z"
 }
