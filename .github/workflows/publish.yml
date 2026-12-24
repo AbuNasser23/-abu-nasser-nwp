@@ -196,7 +196,7 @@ jobs:
   icon:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'icon' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -215,7 +215,7 @@ jobs:
         id: run
         run: |
           set +e
-          timeout 600 python publish.py --model icon --site . --keep 2
+          timeout 1200 python publish.py --model icon --site . --keep 2
           rc=$?
           echo "rc=${rc}" >> "$GITHUB_OUTPUT"
           if [ "$rc" -ne 0 ]; then
