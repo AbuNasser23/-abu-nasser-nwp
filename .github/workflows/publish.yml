@@ -196,7 +196,7 @@ jobs:
   icon:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.model == 'all' || inputs.model == 'icon' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
