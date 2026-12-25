@@ -1,0 +1,187 @@
+{
+  "model": "ecmwf",
+  "run": "2026-12-25T06:00:00Z",
+  "complete": true,
+  "horizonHours": 144,
+  "nx": 431,
+  "ny": 341,
+  "gridSpacing": 0.1,
+  "nT": 49,
+  "source": "ECMWF Open Data \u00b7 IFS 0.1\u00b0 \u0645\u0628\u0627\u0634\u0631\u0629",
+  "fetchedAt": "2026-12-25T16:59:12Z",
+  "files": {
+    "t2m": {
+      "sha256": "081d21aa3ff77ac9bba20e80c71baec87f89006d4a64ca41d44c8c663da89f06",
+      "bytes": 4602975
+    },
+    "td2m": {
+      "sha256": "2389c62df90c1eb00638cb7912949caeadeb6449b8d688a92b53b2091c9553ba",
+      "bytes": 5013508
+    },
+    "rh2m": {
+      "sha256": "727d03d41044d5cbf832104e2cdc18c83b620d0ccb3368ea7489ed21e633666d",
+      "bytes": 5155328
+    },
+    "mslp": {
+      "sha256": "d236edddd596e8082038b33b2acef645139b395475c81218a687d6e3666b93bc",
+      "bytes": 3967419
+    },
+    "u10": {
+      "sha256": "bc0eceb0216ff1213eea75fab19b5f5c7b0ea15ae031c91f1df11865aacaea4d",
+      "bytes": 10318469
+    },
+    "v10": {
+      "sha256": "a6d458b6f6c248d419495260ee8a688c74d94da627c4f01c1a521c5c5089048c",
+      "bytes": 10383033
+    },
+    "gusts": {
+      "sha256": "d4f642accabea7ae307c613352b236ce38b8a964d14da81edc3b064283d22985",
+      "bytes": 5472926
+    },
+    "precip": {
+      "sha256": "79cb7ff95f55a45b9d8a27e573cdd7c1cfa5d1937bb9b0e59dd2aebf0387a4f3",
+      "bytes": 1345983
+    },
+    "cape": {
+      "sha256": "498912d6b5f3177c47a93ff96282326536bc5d2addf423ca4773f0f2bd5999b9",
+      "bytes": 3927362
+    },
+    "t850": {
+      "sha256": "543d6bcad7653a30bb844dda411acbcfa641a046438c718f9d0b24eeacb5f30c",
+      "bytes": 3366798
+    },
+    "rh850": {
+      "sha256": "fdd3ce9d11f6de9706be284195b236e3e0179c81d38bc4fb3796c4bc8f87cc87",
+      "bytes": 5190120
+    },
+    "td850": {
+      "sha256": "6b7f885d118fc98f3cbbc35d3e1ecb54fcd984064ac29bd4f97a21a40e40692a",
+      "bytes": 7479241
+    },
+    "z850": {
+      "sha256": "3c530ae42ac6045ffedc79a4c50b875dd8965994e8b4583914238bb69ccb8af6",
+      "bytes": 5484603
+    },
+    "u850": {
+      "sha256": "d68b4b7aaebbc0c77f1c60c02de77f8379bf32855e6611809b3e48d4c8f2104c",
+      "bytes": 8472549
+    },
+    "v850": {
+      "sha256": "ce1208840a104b52503f32576112437b2a622af318a07e5b2f6d3d2b93bc58b9",
+      "bytes": 8700105
+    },
+    "t700": {
+      "sha256": "a9e34ca57c3d4ed1e873cb83ff4b965e19662aac5bc0d79a143d262dfad1bec7",
+      "bytes": 3082788
+    },
+    "rh700": {
+      "sha256": "d828affe7389eb6d7607b9a5ced99875f9e9a5efcae0648f18a81c49a1a3fdec",
+      "bytes": 4238685
+    },
+    "td700": {
+      "sha256": "a923accb6a9cf1c6fedc0ab7c009391da47bf31b3da68b706af251f7348504f9",
+      "bytes": 6658072
+    },
+    "z700": {
+      "sha256": "bd549081d440b77dba4107da8e84422a5c5e6eecd4d1c0742b35d8ad7703c87a",
+      "bytes": 1854693
+    },
+    "u700": {
+      "sha256": "3d394de9b496c66359b6dfaf62c2d98ea815b62fc75fe28d4b7c646226952f7c",
+      "bytes": 7494637
+    },
+    "v700": {
+      "sha256": "b56b021f052e48eeceb029b759abce2de3657fc1c08b755be91d05b7f6aa6691",
+      "bytes": 7546109
+    },
+    "t500": {
+      "sha256": "c065b965120d227f4180ed45182b959ae5b3fc66d33c4af393374a44d6607263",
+      "bytes": 2511986
+    },
+    "rh500": {
+      "sha256": "7ccd93f22a1251a07abb1d07cae650e5e9557ef77659e5ed7a83908778ec0d1f",
+      "bytes": 3489018
+    },
+    "z500": {
+      "sha256": "6dc51a98861cd00c432b348cc22830b15be7b22e863c5659852c3b2915c591b0",
+      "bytes": 2020611
+    },
+    "u500": {
+      "sha256": "b1e8a0f1127e5aead7efbc4b67115a3b2588823dd92d5f165db6bcbbebbba7ea",
+      "bytes": 6924743
+    },
+    "v500": {
+      "sha256": "a5fdf66f810f8f8d37b543ae701bfb661eb95a2247930af1b2fb7da28910f660",
+      "bytes": 6940215
+    },
+    "t300": {
+      "sha256": "25b2642adcfd8ebe9b7d861458212b9e31053c14ff4762fff178a827a6c6ad29",
+      "bytes": 1895157
+    },
+    "rh300": {
+      "sha256": "23bd96fd445b287538b03d8aaf8baad631fd166a762d185a1c61a566374ee5bd",
+      "bytes": 2490056
+    },
+    "z300": {
+      "sha256": "ff1753f155f55a40eb214a34ca7dd1821bc1795062532b4ac5f3bacb9780f5b9",
+      "bytes": 2471958
+    },
+    "u300": {
+      "sha256": "39a6211aefeaad008d7c033345cd761de23917f3ea782eba05076f1c745ce874",
+      "bytes": 5528922
+    },
+    "v300": {
+      "sha256": "e175d9b25796e016b75eebfd02b6d1d35fbe40c40d5386a7512aa59b67d6c035",
+      "bytes": 5853903
+    },
+    "skt": {
+      "sha256": "42cd1b43dbe96f6b17caac9467f7181491aa6047384c7e945de60316d8734a90",
+      "bytes": 4413199
+    },
+    "tcwv": {
+      "sha256": "8cb45dda134c1b34a307778a9c1693aa03943a465f01be8f412bf93a18ff862e",
+      "bytes": 5645714
+    },
+    "u100": {
+      "sha256": "65b070f34db91ca9f00728918d2bea20fdfb1ecf3b6327eb17d3db3e668084ec",
+      "bytes": 10097968
+    },
+    "v100": {
+      "sha256": "f26b1770778dc1c1428745afd37d5a894ced04c08f90cf9a2745c0685cb7d65e",
+      "bytes": 10144737
+    },
+    "mx2t3": {
+      "sha256": "3b3396b274597a749922534edf5fab0397d8dbb2e0f267f00964006413a79137",
+      "bytes": 4378896
+    },
+    "mn2t3": {
+      "sha256": "45568e6ea63a7b8b72150892521c7e9a091237365fc4fef81199274a57e39a08",
+      "bytes": 4545637
+    },
+    "ptype": {
+      "sha256": "1e29ab16cd4d1a2e23ca03e0538060c6a2ede527cfd4e3d9433b24944fa6777a",
+      "bytes": 398584
+    }
+  },
+  "notes": [
+    "ECMWF optional surface unavailable at +0h (mx2t3, mn2t3); left NaN, not copied from another hour",
+    "ECMWF native 10fg unavailable at +93h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +96h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +99h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +102h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +105h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +108h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +111h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +114h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +117h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +120h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +123h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +126h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +129h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +132h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +135h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +138h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +141h; gusts left NaN (no estimate)",
+    "ECMWF native 10fg unavailable at +144h; gusts left NaN (no estimate)"
+  ]
+}

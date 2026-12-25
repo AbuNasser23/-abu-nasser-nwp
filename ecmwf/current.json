@@ -1,14 +1,14 @@
 {
   "model": "ecmwf",
-  "run": "2026-12-25T00:00:00Z",
-  "path": "ecmwf/cycles/20261225T00Z",
+  "run": "2026-12-25T06:00:00Z",
+  "path": "ecmwf/cycles/20261225T06Z",
   "complete": true,
-  "nT": 65,
+  "nT": 49,
   "nx": 431,
   "ny": 341,
   "gridSpacing": 0.1,
-  "horizonHours": 240,
-  "publishedAt": "2026-12-25T10:54:02Z",
+  "horizonHours": 144,
+  "publishedAt": "2026-12-25T16:59:21Z",
   "source": "ECMWF Open Data IFS 0.1",
-  "previous": "2026-12-24T18:00:00Z"
+  "previous": "2026-12-25T00:00:00Z"
 }
