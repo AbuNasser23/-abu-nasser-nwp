@@ -1,0 +1,31 @@
+name: Update MJO Live Data
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # يعمل يومياً الساعة 7:00 صباحاً بتوقيت السعودية/اليمن
+  workflow_dispatch: # لتشغيله يدوياً متى أردت
+
+permissions:
+  contents: write
+
+jobs:
+  update-mjo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run MJO fetch script
+        run: python scripts/fetch_mjo.py
+
+      - name: Commit and push updated JSON
+        run: |
+          git config user.name "AbuNasser Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/data/mjo_live.json
+          git diff --cached --quiet || (git commit -m "chore: update daily MJO live data" && git push)
