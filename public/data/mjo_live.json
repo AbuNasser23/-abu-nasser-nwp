@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-12-26T21:18:54Z",
+  "noaa": {
+    "currentPhase": 0,
+    "amplitude": 0.13,
+    "updatedAt": "2024-02-24",
+    "sourceName": "NOAA / BOM RMM",
+    "regionLabel": "ضعيفة / داخل الدائرة (غير فعالة)"
+  },
+  "ecmwf": {
+    "currentPhase": null,
+    "amplitude": null,
+    "updatedAt": "",
+    "sourceName": "ECMWF Extended Range",
+    "regionLabel": "جاري انتظار التحديث من المصدر"
+  }
+}
