@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-27T20:55:58Z",
+  "source": "NOAA / NCEP CPC CFSv2 (dataInd3)",
+  "products": {
+    "cfsv2_rain": {
+      "file": "cfsv2_rain.json",
+      "nx": 192,
+      "ny": 95,
+      "seasons": [
+        "jfm_2027",
+        "fma_2027",
+        "mam_2027"
+      ],
+      "lastModified": "Sun, 27 Dec 2026 13:51:32 GMT",
+      "sizeBytes": 295115
+    },
+    "cfsv2_temp": {
+      "file": "cfsv2_temp.json",
+      "nx": 192,
+      "ny": 95,
+      "seasons": [
+        "jfm_2027",
+        "fma_2027",
+        "mam_2027"
+      ],
+      "lastModified": "Sun, 27 Dec 2026 13:51:32 GMT",
+      "sizeBytes": 275901
+    },
+    "cfsv2_sst": {
+      "file": "cfsv2_sst.json",
+      "nx": 180,
+      "ny": 91,
+      "seasons": [
+        "jfm_2027",
+        "fma_2027",
+        "mam_2027"
+      ],
+      "lastModified": "Sun, 27 Dec 2026 13:51:32 GMT",
+      "sizeBytes": 251888
+    }
+  }
+}
