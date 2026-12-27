@@ -1,11 +1,296 @@
 {
-  "generatedAt": "2026-12-27T10:57:23Z",
+  "generatedAt": "2026-12-27T21:59:18Z",
   "noaa": {
-    "currentPhase": 0,
-    "amplitude": 0.13,
-    "updatedAt": "2024-02-24",
-    "sourceName": "NOAA / BOM RMM",
-    "regionLabel": "ضعيفة / داخل الدائرة (غير فعالة)"
+    "currentPhase": 4,
+    "amplitude": 0.49,
+    "rmm1": 0.486,
+    "rmm2": -0.09,
+    "active": false,
+    "updatedAt": "2026-12-25",
+    "sourceName": "NOAA / BOM",
+    "regionLabel": "القارة البحرية (غرب إندونيسيا) · ضعيفة داخل الدائرة",
+    "history": [
+      {
+        "date": "2026-11-16",
+        "rmm1": 0.71,
+        "rmm2": -1.678,
+        "phase": 3,
+        "amplitude": 1.822
+      },
+      {
+        "date": "2026-11-17",
+        "rmm1": 0.931,
+        "rmm2": -1.406,
+        "phase": 3,
+        "amplitude": 1.686
+      },
+      {
+        "date": "2026-11-18",
+        "rmm1": 0.811,
+        "rmm2": -1.096,
+        "phase": 3,
+        "amplitude": 1.364
+      },
+      {
+        "date": "2026-11-19",
+        "rmm1": 0.884,
+        "rmm2": -0.896,
+        "phase": 3,
+        "amplitude": 1.258
+      },
+      {
+        "date": "2026-11-20",
+        "rmm1": 1.128,
+        "rmm2": -0.967,
+        "phase": 4,
+        "amplitude": 1.486
+      },
+      {
+        "date": "2026-11-21",
+        "rmm1": 1.02,
+        "rmm2": -0.794,
+        "phase": 4,
+        "amplitude": 1.293
+      },
+      {
+        "date": "2026-11-22",
+        "rmm1": 0.849,
+        "rmm2": -0.752,
+        "phase": 4,
+        "amplitude": 1.135
+      },
+      {
+        "date": "2026-11-23",
+        "rmm1": 0.812,
+        "rmm2": -0.803,
+        "phase": 4,
+        "amplitude": 1.142
+      },
+      {
+        "date": "2026-11-24",
+        "rmm1": 0.694,
+        "rmm2": -0.9,
+        "phase": 3,
+        "amplitude": 1.137
+      },
+      {
+        "date": "2026-11-25",
+        "rmm1": 0.498,
+        "rmm2": -1.13,
+        "phase": 3,
+        "amplitude": 1.234
+      },
+      {
+        "date": "2026-11-26",
+        "rmm1": 0.311,
+        "rmm2": -1.181,
+        "phase": 3,
+        "amplitude": 1.221
+      },
+      {
+        "date": "2026-11-27",
+        "rmm1": 0.052,
+        "rmm2": -1.266,
+        "phase": 3,
+        "amplitude": 1.267
+      },
+      {
+        "date": "2026-11-28",
+        "rmm1": -0.362,
+        "rmm2": -1.146,
+        "phase": 2,
+        "amplitude": 1.202
+      },
+      {
+        "date": "2026-11-29",
+        "rmm1": -0.624,
+        "rmm2": -0.975,
+        "phase": 2,
+        "amplitude": 1.158
+      },
+      {
+        "date": "2026-11-30",
+        "rmm1": -0.905,
+        "rmm2": -0.914,
+        "phase": 2,
+        "amplitude": 1.286
+      },
+      {
+        "date": "2026-12-01",
+        "rmm1": -0.868,
+        "rmm2": -1.278,
+        "phase": 2,
+        "amplitude": 1.544
+      },
+      {
+        "date": "2026-12-02",
+        "rmm1": -0.91,
+        "rmm2": -1.452,
+        "phase": 2,
+        "amplitude": 1.714
+      },
+      {
+        "date": "2026-12-03",
+        "rmm1": -0.832,
+        "rmm2": -1.512,
+        "phase": 2,
+        "amplitude": 1.726
+      },
+      {
+        "date": "2026-12-04",
+        "rmm1": -0.731,
+        "rmm2": -1.559,
+        "phase": 2,
+        "amplitude": 1.722
+      },
+      {
+        "date": "2026-12-05",
+        "rmm1": -0.517,
+        "rmm2": -1.718,
+        "phase": 2,
+        "amplitude": 1.795
+      },
+      {
+        "date": "2026-12-06",
+        "rmm1": -0.143,
+        "rmm2": -1.711,
+        "phase": 2,
+        "amplitude": 1.717
+      },
+      {
+        "date": "2026-12-07",
+        "rmm1": 0.118,
+        "rmm2": -1.6,
+        "phase": 3,
+        "amplitude": 1.604
+      },
+      {
+        "date": "2026-12-08",
+        "rmm1": 0.239,
+        "rmm2": -1.526,
+        "phase": 3,
+        "amplitude": 1.544
+      },
+      {
+        "date": "2026-12-09",
+        "rmm1": 0.137,
+        "rmm2": -1.782,
+        "phase": 3,
+        "amplitude": 1.788
+      },
+      {
+        "date": "2026-12-10",
+        "rmm1": 0.29,
+        "rmm2": -2.166,
+        "phase": 3,
+        "amplitude": 2.185
+      },
+      {
+        "date": "2026-12-11",
+        "rmm1": 0.323,
+        "rmm2": -2.517,
+        "phase": 3,
+        "amplitude": 2.537
+      },
+      {
+        "date": "2026-12-12",
+        "rmm1": 0.568,
+        "rmm2": -2.793,
+        "phase": 3,
+        "amplitude": 2.85
+      },
+      {
+        "date": "2026-12-13",
+        "rmm1": 0.791,
+        "rmm2": -2.825,
+        "phase": 3,
+        "amplitude": 2.934
+      },
+      {
+        "date": "2026-12-14",
+        "rmm1": 0.981,
+        "rmm2": -2.797,
+        "phase": 3,
+        "amplitude": 2.964
+      },
+      {
+        "date": "2026-12-15",
+        "rmm1": 0.728,
+        "rmm2": -2.663,
+        "phase": 3,
+        "amplitude": 2.761
+      },
+      {
+        "date": "2026-12-16",
+        "rmm1": 0.592,
+        "rmm2": -2.514,
+        "phase": 3,
+        "amplitude": 2.582
+      },
+      {
+        "date": "2026-12-17",
+        "rmm1": 0.601,
+        "rmm2": -2.161,
+        "phase": 3,
+        "amplitude": 2.243
+      },
+      {
+        "date": "2026-12-18",
+        "rmm1": 0.465,
+        "rmm2": -1.745,
+        "phase": 3,
+        "amplitude": 1.806
+      },
+      {
+        "date": "2026-12-19",
+        "rmm1": 0.621,
+        "rmm2": -0.985,
+        "phase": 3,
+        "amplitude": 1.165
+      },
+      {
+        "date": "2026-12-20",
+        "rmm1": 0.249,
+        "rmm2": -0.744,
+        "phase": 3,
+        "amplitude": 0.785
+      },
+      {
+        "date": "2026-12-21",
+        "rmm1": -0.056,
+        "rmm2": -0.407,
+        "phase": 2,
+        "amplitude": 0.411
+      },
+      {
+        "date": "2026-12-22",
+        "rmm1": -0.007,
+        "rmm2": -0.373,
+        "phase": 2,
+        "amplitude": 0.373
+      },
+      {
+        "date": "2026-12-23",
+        "rmm1": 0.262,
+        "rmm2": -0.298,
+        "phase": 3,
+        "amplitude": 0.397
+      },
+      {
+        "date": "2026-12-24",
+        "rmm1": 0.421,
+        "rmm2": -0.114,
+        "phase": 4,
+        "amplitude": 0.437
+      },
+      {
+        "date": "2026-12-25",
+        "rmm1": 0.486,
+        "rmm2": -0.09,
+        "phase": 4,
+        "amplitude": 0.495
+      }
+    ]
   },
   "ecmwf": {
     "currentPhase": null,
