@@ -1,9 +1,9 @@
 {
   "model": "ecmwf",
-  "ok": false,
-  "run": null,
-  "error": "cannot access local variable 'step' where it is not associated with a value",
-  "failCount": 1,
-  "nextAttempt": "2026-12-28T14:55:31Z",
-  "at": "2026-12-28T14:25:31Z"
+  "ok": true,
+  "run": "2026-12-28T00:00:00Z",
+  "error": null,
+  "failCount": 0,
+  "nextAttempt": "2026-12-28T14:44:29Z",
+  "at": "2026-12-28T14:44:29Z"
 }
