@@ -149,7 +149,7 @@ def parse_iso(text: str) -> datetime:
 def candidates(model: str, now: datetime, lookback: int = 8) -> list[datetime]:
     if model not in ("ecmwf", "gfs", "icon"):
         raise RuntimeError(f"unknown model {model}")
-        step = 12 if model == "ecmwf" else 6
+    step = 12 if model == "ecmwf" else 6
     hour = (now.hour // step) * step
     cur = now.replace(hour=hour, minute=0, second=0, microsecond=0)
     return [cur - timedelta(hours=step * i) for i in range(lookback)]
