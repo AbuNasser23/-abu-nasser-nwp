@@ -1,0 +1,138 @@
+{
+  "model": "icon",
+  "run": "2026-12-29T00:00:00Z",
+  "complete": true,
+  "horizonHours": 180,
+  "nx": 345,
+  "ny": 273,
+  "gridSpacing": 0.125,
+  "nT": 61,
+  "source": "DWD ICON 0.125\u00b0 \u0645\u0628\u0627\u0634\u0631\u0629",
+  "fetchedAt": "2026-12-29T04:25:56Z",
+  "files": {
+    "t2m": {
+      "sha256": "e6360542b14d00c784f61ce1cb983fe86fe4d5539131c1d753f4309da0c14b7c",
+      "bytes": 5333748
+    },
+    "td2m": {
+      "sha256": "2c9e2d8ec767cb9454795bea236dba518103a8cc2bcf41476b14f0ebcc9abab4",
+      "bytes": 5909867
+    },
+    "rh2m": {
+      "sha256": "fe999a2e63ff47e7a5fa10a90253aa03d33328cdaca49cab21c21ec6f1636fe9",
+      "bytes": 4217750
+    },
+    "mslp": {
+      "sha256": "5bc91b89c708fc5bc1a0fbe85acfeb6e9a25c399395a20ffefad86b8c5a218da",
+      "bytes": 3473571
+    },
+    "u10": {
+      "sha256": "c3dc04886ba33b03e88ed0fe6babd2fa716459f6c6ef40532d528d73b02e78b9",
+      "bytes": 8104143
+    },
+    "v10": {
+      "sha256": "ec9cfc726d5a90ecaf760804bc62ff08ee42b67b2e98c1ff9aac561473e3e773",
+      "bytes": 8086677
+    },
+    "gusts": {
+      "sha256": "daed352d9ba121169b37fc83b12889b4cde4f6540ac4cbe86221eb5ba4406c70",
+      "bytes": 8319419
+    },
+    "precip": {
+      "sha256": "0bae05e4ead7e6ee36fd4d66aebb9d9418d8b284da73dbe20e4d326583f11555",
+      "bytes": 2444747
+    },
+    "cape": {
+      "sha256": "f363e3a6e92af64364fe032e31e2ed7e80a190cf6008a6972608439277f49c0f",
+      "bytes": 5510987
+    },
+    "t850": {
+      "sha256": "6b5978a0bd6f5bcdc52a41dcb9a6503ba5c0b50bc94cd551956447e890447125",
+      "bytes": 4415677
+    },
+    "rh850": {
+      "sha256": "13efd8bd539bbdcaa861e5dd2e3ee998a62260fcf5fc4a4153d29a09ebfa60cb",
+      "bytes": 4767117
+    },
+    "td850": {
+      "sha256": "ed245bd69975f48ac768fb6442d1646e2e5a6572bad565a943c6894fb5f6f832",
+      "bytes": 6681893
+    },
+    "z850": {
+      "sha256": "5adae565a83d29939c7cd29aad975ba7b4d6858adbad34874271e7cbbc20f0e0",
+      "bytes": 2065203
+    },
+    "u850": {
+      "sha256": "9182ba69bc567970170577a7098ae42c1b68f2c3364deaa9a0b1d9b2fa8e0301",
+      "bytes": 8530095
+    },
+    "v850": {
+      "sha256": "c2483ca81d7255ff023e0eb211e702536a1cb155f48ecef2a4d64cf0d703e481",
+      "bytes": 8579288
+    },
+    "t700": {
+      "sha256": "46bf2801e4b247fced14c40f5a16658a6e93ab07bcb298770675c507879aef54",
+      "bytes": 3487868
+    },
+    "rh700": {
+      "sha256": "5ba0bfdea07a7f72eb38be7a9ec3451d58a8fcb5248ed0afdc0cc6f299d54d4b",
+      "bytes": 3839582
+    },
+    "td700": {
+      "sha256": "107aaacce298f11ebe0919880bb63bf72d1c8ae5f25cb6c403c1eb3356930f59",
+      "bytes": 6081638
+    },
+    "z700": {
+      "sha256": "867247d8c698300ce9feb926b11656be304315161caae2f94eb5c0956c22335a",
+      "bytes": 1902240
+    },
+    "u700": {
+      "sha256": "9383e2cdf887e54705600bcda1fd797249ea0383c11a051c37b1dd88b2348b1a",
+      "bytes": 8213906
+    },
+    "v700": {
+      "sha256": "36b78557d0639740a41f19e94d9a37117993c7fbe315fef9e6b15761bd72e2e6",
+      "bytes": 8075021
+    },
+    "t500": {
+      "sha256": "6857466554b34005ce494c3a005e66d269b821fe12c0b0fb00dcc9da1880b115",
+      "bytes": 3026831
+    },
+    "rh500": {
+      "sha256": "6366f78f9c984e790ef7ba4c903e124be8eb0bb131fbce2ea9c5d6fda06f610a",
+      "bytes": 3788601
+    },
+    "z500": {
+      "sha256": "416f3564867515eaf8c96019be0909cfab6af6d2a9dec3c62f0d74218916817e",
+      "bytes": 2296943
+    },
+    "u500": {
+      "sha256": "e17649fa238a673ecfbcd9d95a61fba85f17e07669837b50f0e02e66cc25ab04",
+      "bytes": 8248137
+    },
+    "v500": {
+      "sha256": "1d82fbdda89ca538720d3ab9d8356fe07a8bbefe0ac996d667373fb00f0ed681",
+      "bytes": 8169543
+    },
+    "t300": {
+      "sha256": "761793c4aed8b56f6f649b11bfa8f41002e287f4f64b76816c7e500c1f9f2fe7",
+      "bytes": 2436885
+    },
+    "rh300": {
+      "sha256": "4a530a135bfd745bb13455b773dc593cc167daff1f4c3cc08da145130af3965a",
+      "bytes": 3086292
+    },
+    "z300": {
+      "sha256": "2aadfa96340c1e2cc654d6bca850e65d18dd22ce970e9e9b28994e7f3427269c",
+      "bytes": 2906092
+    },
+    "u300": {
+      "sha256": "1169e2bbf7ee0e567ecc748c43ef8747565992b764e43f63ad6ec910c70f9132",
+      "bytes": 8601018
+    },
+    "v300": {
+      "sha256": "b8a768de9734a2de984e1cb3461c8ac78604eb684766e13fe61d2dfc49ad2862",
+      "bytes": 9015182
+    }
+  }
+}
