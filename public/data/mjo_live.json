@@ -1,22 +1,15 @@
 {
-  "generatedAt": "2026-12-28T12:49:39Z",
+  "generatedAt": "2026-12-29T12:01:04Z",
   "noaa": {
-    "currentPhase": 5,
-    "amplitude": 0.64,
-    "rmm1": 0.568,
-    "rmm2": 0.298,
+    "currentPhase": 6,
+    "amplitude": 0.7,
+    "rmm1": 0.426,
+    "rmm2": 0.55,
     "active": false,
-    "updatedAt": "2026-12-26",
+    "updatedAt": "2026-12-27",
     "sourceName": "NOAA / BOM",
-    "regionLabel": "القارة البحرية (شرق إندونيسيا) · ضعيفة داخل الدائرة",
+    "regionLabel": "غرب المحيط الهادئ · ضعيفة داخل الدائرة",
     "history": [
-      {
-        "date": "2026-11-17",
-        "rmm1": 0.931,
-        "rmm2": -1.406,
-        "phase": 3,
-        "amplitude": 1.686
-      },
       {
         "date": "2026-11-18",
         "rmm1": 0.811,
@@ -289,6 +282,13 @@
         "rmm2": 0.298,
         "phase": 5,
         "amplitude": 0.641
+      },
+      {
+        "date": "2026-12-27",
+        "rmm1": 0.426,
+        "rmm2": 0.55,
+        "phase": 6,
+        "amplitude": 0.696
       }
     ]
   },
