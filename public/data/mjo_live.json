@@ -1,22 +1,15 @@
 {
-  "generatedAt": "2026-12-29T12:01:04Z",
+  "generatedAt": "2026-12-30T11:35:17Z",
   "noaa": {
     "currentPhase": 6,
-    "amplitude": 0.7,
-    "rmm1": 0.426,
-    "rmm2": 0.55,
+    "amplitude": 0.8,
+    "rmm1": 0.023,
+    "rmm2": 0.799,
     "active": false,
-    "updatedAt": "2026-12-27",
+    "updatedAt": "2026-12-28",
     "sourceName": "NOAA / BOM",
     "regionLabel": "غرب المحيط الهادئ · ضعيفة داخل الدائرة",
     "history": [
-      {
-        "date": "2026-11-18",
-        "rmm1": 0.811,
-        "rmm2": -1.096,
-        "phase": 3,
-        "amplitude": 1.364
-      },
       {
         "date": "2026-11-19",
         "rmm1": 0.884,
@@ -289,6 +282,13 @@
         "rmm2": 0.55,
         "phase": 6,
         "amplitude": 0.696
+      },
+      {
+        "date": "2026-12-28",
+        "rmm1": 0.023,
+        "rmm2": 0.799,
+        "phase": 6,
+        "amplitude": 0.799
       }
     ]
   },
