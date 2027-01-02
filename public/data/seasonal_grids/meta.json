@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T13:02:15Z",
+  "generatedAt": "2027-01-02T11:40:43Z",
   "source": "NOAA / NCEP CPC CFSv2 (dataInd3)",
   "products": {
     "cfsv2_rain": {
@@ -11,8 +11,8 @@
         "fma_2027",
         "mam_2027"
       ],
-      "lastModified": "Fri, 01 Jan 2027 11:52:03 GMT",
-      "sizeBytes": 294146
+      "lastModified": "Fri, 01 Jan 2027 21:51:23 GMT",
+      "sizeBytes": 294006
     },
     "cfsv2_temp": {
       "file": "cfsv2_temp.json",
@@ -23,8 +23,8 @@
         "fma_2027",
         "mam_2027"
       ],
-      "lastModified": "Fri, 01 Jan 2027 11:52:03 GMT",
-      "sizeBytes": 276579
+      "lastModified": "Fri, 01 Jan 2027 21:51:23 GMT",
+      "sizeBytes": 276555
     },
     "cfsv2_sst": {
       "file": "cfsv2_sst.json",
@@ -35,8 +35,8 @@
         "fma_2027",
         "mam_2027"
       ],
-      "lastModified": "Fri, 01 Jan 2027 11:52:03 GMT",
-      "sizeBytes": 252171
+      "lastModified": "Fri, 01 Jan 2027 21:51:23 GMT",
+      "sizeBytes": 252236
     }
   }
 }
